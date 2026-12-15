@@ -19,8 +19,9 @@ synthetic 2-D classification task and have no transfer value.
 
 `checkpoints/manifest.json` carries two digests per arm, and they answer
 different questions. `weights_sha256_16` covers the `state_dict` tensor bytes
-in sorted key order: it is reproducible, so two runs at the same seed and
-config can be compared. `sha256_16` covers the file as written, and the payload
+in sorted key order: it is reproducible **within one environment**, so two
+runs at the same seed and config on the same machine can be compared. It is
+not stable across environments — see "What reproduces, and where" below. `sha256_16` covers the file as written, and the payload
 embeds a `saved_at` timestamp, so it changes on every run even when the weights
 are bit-identical — it identifies one downloaded file and is not a
 reproducibility check.
@@ -35,7 +36,7 @@ the one that also drives batch sampling, so the decoy arm trained on a
 different batch sequence and was never the equal-capacity control it was meant
 to be. Regenerating the checkpoints from the current code gives decoy
 `mean_accuracy = 0.7391` and `mean_comm_cost = 0.0047`, reproducibly across
-runs. The channel and blind arms are unchanged to the last decimal
+runs in the environment that produced the manifest. The channel and blind arms are unchanged to the last decimal
 (0.8263020813465118 and 0.768750011920929), which is what isolates the fault to
 the decoy gate alone.
 
@@ -169,3 +170,31 @@ checkpoint can always be traced to the protocol that produced it.
   howpublished = {\url{https://github.com/kabNath/Camoe}}
 }
 ```
+
+
+## What reproduces, and where
+
+Training is deterministic **within an environment** and not across them. This
+was not assumed: CI regenerates the checkpoints on every run, and on
+2026-12-15 it produced different weights from the committed manifest while
+being perfectly self-consistent.
+
+| arm | manifest (Python 3.13, torch 2.15.0, numpy 2.5.3) | GitHub CI (Python 3.11, torch 2.15.0, numpy 2.4.6) |
+|---|---:|---:|
+| channel | 0.826302 | 0.830469 |
+| blind | 0.768750 | **0.839063** |
+| decoy | 0.739062 | 0.792188 |
+
+Repeated runs inside either environment are bit-identical, and the CPU thread
+count was ruled out (1, 2 and 4 threads give the same digests). The blind arm
+moves by 7 points, which is larger than several of the contrasts this project
+reports — so **a single-seed checkpoint metric is an environment-specific
+number, and the per-seed figures here should be read as such.**
+
+This does not touch the 60-seed pre-registered result, which is a paired
+contrast computed within one environment: the comparison is between arms
+trained side by side, not between a number here and a number elsewhere.
+
+The CI gate therefore checks the property that is actually true — two runs in
+the same environment agree exactly — and reports drift from the manifest as
+information rather than failing on it.

@@ -1,0 +1,201 @@
+{
+  "opset": 17,
+  "models": [
+    {
+      "source_checkpoint": "camoe_blind_seed0.pt",
+      "source_weights_sha256_16": "900ef4f482a7f781",
+      "onnx_file": "camoe_blind_seed0.onnx",
+      "onnx_sha256": "63941fdcd78a974bb39007d5f477fccc617c2046f4a4b8fa44bb59994e2fd54d",
+      "onnx_bytes": 31956,
+      "opset": 17,
+      "arm_kwargs": {
+        "channel_aware": false,
+        "decoy_scalar": false
+      },
+      "recorded_eval": {
+        "channel": [
+          0.0,
+          0.20000000298023224,
+          0.4000000059604645,
+          0.6000000238418579,
+          0.800000011920929,
+          1.0
+        ],
+        "accuracy": [
+          0.768750011920929,
+          0.768750011920929,
+          0.768750011920929,
+          0.768750011920929,
+          0.768750011920929,
+          0.768750011920929
+        ],
+        "comm_cost": [
+          0.20468750596046448,
+          0.16374999284744263,
+          0.12281250953674316,
+          0.08187498897314072,
+          0.04093749448657036,
+          0.0
+        ],
+        "mean_accuracy": 0.768750011920929,
+        "mean_comm_cost": 0.10234374863406022
+      },
+      "decoy_noise_is_an_input": false,
+      "inputs": {
+        "features": [
+          "batch",
+          2
+        ],
+        "channel_quality": [
+          "batch",
+          1
+        ]
+      },
+      "outputs": {
+        "logits": [
+          "batch",
+          null
+        ],
+        "soft_weights": [
+          "batch",
+          5
+        ],
+        "comm_cost": [
+          "batch"
+        ]
+      }
+    },
+    {
+      "source_checkpoint": "camoe_channel_seed0.pt",
+      "source_weights_sha256_16": "85a871bdbc1ea96f",
+      "onnx_file": "camoe_channel_seed0.onnx",
+      "onnx_sha256": "2d87e36b0efdd05bcfbdd44f21973df4d2c4b2c77cdee71fbdeb750a1f21d704",
+      "onnx_bytes": 32193,
+      "opset": 17,
+      "arm_kwargs": {
+        "channel_aware": true,
+        "decoy_scalar": false
+      },
+      "recorded_eval": {
+        "channel": [
+          0.0,
+          0.20000000298023224,
+          0.4000000059604645,
+          0.6000000238418579,
+          0.800000011920929,
+          1.0
+        ],
+        "accuracy": [
+          0.698437511920929,
+          0.7328125238418579,
+          0.7906249761581421,
+          0.854687511920929,
+          0.926562488079071,
+          0.9546874761581421
+        ],
+        "comm_cost": [
+          0.0015625000232830644,
+          0.029999997466802597,
+          0.09468750655651093,
+          0.12312497943639755,
+          0.0950000062584877,
+          0.0
+        ],
+        "mean_accuracy": 0.8263020813465118,
+        "mean_comm_cost": 0.05739583162358031
+      },
+      "decoy_noise_is_an_input": false,
+      "inputs": {
+        "features": [
+          "batch",
+          2
+        ],
+        "channel_quality": [
+          "batch",
+          1
+        ]
+      },
+      "outputs": {
+        "logits": [
+          "batch",
+          null
+        ],
+        "soft_weights": [
+          "batch",
+          5
+        ],
+        "comm_cost": [
+          "batch"
+        ]
+      }
+    },
+    {
+      "source_checkpoint": "camoe_decoy_seed0.pt",
+      "source_weights_sha256_16": "1727d36d652f2185",
+      "onnx_file": "camoe_decoy_seed0.onnx",
+      "onnx_sha256": "c7411b8708beea52c260bb30afb17804944f84eb365aac4ca49012c6b33ec803",
+      "onnx_bytes": 32442,
+      "opset": 17,
+      "arm_kwargs": {
+        "channel_aware": false,
+        "decoy_scalar": true
+      },
+      "recorded_eval": {
+        "channel": [
+          0.0,
+          0.20000000298023224,
+          0.4000000059604645,
+          0.6000000238418579,
+          0.800000011920929,
+          1.0
+        ],
+        "accuracy": [
+          0.739062488079071,
+          0.739062488079071,
+          0.739062488079071,
+          0.739062488079071,
+          0.739062488079071,
+          0.739062488079071
+        ],
+        "comm_cost": [
+          0.00937500037252903,
+          0.007500000298023224,
+          0.005624999757856131,
+          0.0037499996833503246,
+          0.0018749998416751623,
+          0.0
+        ],
+        "mean_accuracy": 0.739062488079071,
+        "mean_comm_cost": 0.004687499992238979
+      },
+      "decoy_noise_is_an_input": true,
+      "inputs": {
+        "features": [
+          "batch",
+          2
+        ],
+        "channel_quality": [
+          "batch",
+          1
+        ],
+        "decoy_noise": [
+          "batch",
+          1
+        ]
+      },
+      "outputs": {
+        "logits": [
+          "batch",
+          null
+        ],
+        "soft_weights": [
+          "batch",
+          5
+        ],
+        "comm_cost": [
+          "batch"
+        ]
+      }
+    }
+  ]
+}
