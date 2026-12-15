@@ -15,25 +15,28 @@
   "arms": {
     "channel": {
       "file": "camoe_channel_seed0.pt",
-      "sha256_16": "eeb15b72702f5dce",
+      "sha256_16": "fb0db62dc9f5798d",
+      "weights_sha256_16": "85a871bdbc1ea96f",
       "mean_accuracy": 0.8263020813465118,
       "mean_comm_cost": 0.05739583162358031,
       "params": 6031
     },
     "blind": {
       "file": "camoe_blind_seed0.pt",
-      "sha256_16": "d202630ddc7f99b3",
+      "sha256_16": "d74133048406f41d",
+      "weights_sha256_16": "900ef4f482a7f781",
       "mean_accuracy": 0.768750011920929,
       "mean_comm_cost": 0.10234374863406022,
       "params": 5999
     },
     "decoy": {
       "file": "camoe_decoy_seed0.pt",
-      "sha256_16": "5d13b6a17ca4234a",
-      "mean_accuracy": 0.8140624761581421,
-      "mean_comm_cost": 0.04765624894450108,
+      "sha256_16": "2eb52807ec921240",
+      "weights_sha256_16": "1727d36d652f2185",
+      "mean_accuracy": 0.739062488079071,
+      "mean_comm_cost": 0.004687499992238979,
       "params": 6031
     }
   },
-  "generated_at": "2026-12-15T05:09:53+00:00"
+  "generated_at": "2026-12-15T07:47:04+00:00"
 }

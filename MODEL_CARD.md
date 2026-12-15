@@ -11,9 +11,38 @@ synthetic 2-D classification task and have no transfer value.
 | License | MIT |
 | Framework | PyTorch |
 | Task | 2-D classification, 8 classes (4 Gaussian clusters × XOR split) |
-| Parameters | ~15 k per arm (exact counts in `checkpoints/manifest.json`) |
+| Parameters | ~6 k per arm — 6 031 channel, 5 999 blind, 6 031 decoy (`checkpoints/manifest.json`) |
 | Training cost | ~7 s per arm on one CPU core |
 | Checkpoints | `camoe_channel_seed0.pt`, `camoe_blind_seed0.pt`, `camoe_decoy_seed0.pt` |
+
+### Reading the checkpoint manifest
+
+`checkpoints/manifest.json` carries two digests per arm, and they answer
+different questions. `weights_sha256_16` covers the `state_dict` tensor bytes
+in sorted key order: it is reproducible, so two runs at the same seed and
+config can be compared. `sha256_16` covers the file as written, and the payload
+embeds a `saved_at` timestamp, so it changes on every run even when the weights
+are bit-identical — it identifies one downloaded file and is not a
+reproducibility check.
+
+**The decoy figures in the manifest differ from
+[`results/ablation_decoy.json`](results/ablation_decoy.json), and that is
+deliberate.** That file is the historical record of the 15-seed exploratory
+ablation and is kept as written, including its `acc = 0.8141` and
+`cost = 0.0477` for the decoy arm. Those numbers were produced before the decoy
+gate was given its own generator: it had been drawing noise from the global RNG,
+the one that also drives batch sampling, so the decoy arm trained on a
+different batch sequence and was never the equal-capacity control it was meant
+to be. Regenerating the checkpoints from the current code gives decoy
+`mean_accuracy = 0.7391` and `mean_comm_cost = 0.0047`, reproducibly across
+runs. The channel and blind arms are unchanged to the last decimal
+(0.8263020813465118 and 0.768750011920929), which is what isolates the fault to
+the decoy gate alone.
+
+The corrected figure is the one consistent with the pre-registered 60-seed
+result: `decoy − blind` is **−0.90, 95 % CI [−3.15, +1.17], p = 0.42**, and the
+decoy routing correlation is exactly 0.000. The pre-fix 0.8141 would have put
+decoy *above* blind, which is the artefact, not the finding.
 
 ## What the model does
 

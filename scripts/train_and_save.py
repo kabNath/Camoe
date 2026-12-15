@@ -92,8 +92,25 @@ def main(argv=None):
             saved_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         )
         torch.save(payload, path)
+        # Two digests, because they answer different questions.
+        #
+        # sha256_16 covers the file as written. The payload embeds `saved_at`,
+        # so this value changes on every run even when the weights are
+        # bit-identical: it identifies one downloaded file, and it is NOT a
+        # reproducibility check. Treating it as one is what let a stale
+        # manifest sit next to corrected code without anything flagging it.
+        #
+        # weights_sha256_16 covers the state_dict tensor bytes alone, in sorted
+        # key order. That is reproducible across runs and across machines with
+        # the same seed and config, so two runs can be compared.
         digest = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+        h = hashlib.sha256()
+        for key in sorted(payload["state_dict"]):
+            h.update(key.encode("utf-8"))
+            h.update(payload["state_dict"][key].detach().cpu().numpy().tobytes())
+        weights_digest = h.hexdigest()[:16]
         manifest[arm] = dict(file=path.name, sha256_16=digest,
+                             weights_sha256_16=weights_digest,
                              mean_accuracy=payload["eval"]["mean_accuracy"],
                              mean_comm_cost=payload["eval"]["mean_comm_cost"],
                              params=sum(p.numel() for p in model.parameters()))
