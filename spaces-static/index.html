@@ -3,376 +3,405 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CAMoE — channel-aware routing, in your browser</title>
+<title>CAMoE — channel-aware routing laboratory</title>
 <style>
   :root {
-    --bg: #0f1115; --panel: #171a21; --line: #272b35;
-    --ink: #e6e8ee; --dim: #9aa1b1; --accent: #6ea8fe;
-    --local: #4cc38a; --remote: #e5a33c; --warn: #e5736a;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --bg:#0d1117; --panel:#161b22; --panel2:#1b2430; --line:#2a313c;
+    --ink:#e6edf3; --dim:#8b949e; --accent:#58a6ff; --good:#3fb950;
+    --bad:#f85149; --warn:#d29922;
   }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
-  }
-  .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 20px 64px; }
-  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.01em; }
-  h2 { font-size: 16px; margin: 0 0 14px; font-weight: 600; }
-  .sub { color: var(--dim); margin: 0 0 24px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
-  .card {
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: 10px; padding: 18px;
-  }
-  label { display: block; font-size: 13px; color: var(--dim); margin: 14px 0 4px; }
-  input[type=range] { width: 100%; accent-color: var(--accent); }
-  select {
-    width: 100%; padding: 8px; border-radius: 6px; background: #11141a;
-    color: var(--ink); border: 1px solid var(--line); font: inherit;
-  }
-  .val { font-family: var(--mono); color: var(--ink); }
-  .bars { margin-top: 6px; }
-  .bar { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 13px; }
-  .bar .name { width: 86px; color: var(--dim); font-family: var(--mono); }
-  .bar .track { flex: 1; height: 13px; background: #11141a; border-radius: 3px; overflow: hidden; }
-  /* display:block matters: an inline span ignores width and height, which
-     left every gate bar rendering as an empty track. */
-  .bar .fill { display: block; height: 100%; background: var(--accent); min-width: 1px; }
-  .bar .fill.remote { background: var(--remote); }
-  .bar .fill.local { background: var(--local); }
-  .bar .pct { width: 56px; text-align: right; font-family: var(--mono); color: var(--dim); }
-  .readout { font-family: var(--mono); font-size: 13px; line-height: 1.9; }
-  .readout b { color: var(--accent); font-weight: 600; }
-  .pill {
-    display: inline-block; padding: 1px 8px; border-radius: 999px;
-    font-size: 12px; font-family: var(--mono);
-  }
-  .pill.local { background: rgba(76,195,138,.16); color: var(--local); }
-  .pill.remote { background: rgba(229,163,60,.16); color: var(--remote); }
-  canvas { width: 100%; height: 230px; display: block; }
-  .note { color: var(--dim); font-size: 13px; margin-top: 12px; }
-  .note strong { color: var(--ink); }
-  code { font-family: var(--mono); background: #11141a; padding: 1px 5px; border-radius: 4px; }
-  #status {
-    font-family: var(--mono); font-size: 13px; color: var(--dim);
-    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
-    margin-bottom: 20px; background: var(--panel);
-  }
-  #status.err { color: var(--warn); border-color: var(--warn); }
-  a { color: var(--accent); }
-  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
-  th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); }
-  th:first-child, td:first-child { text-align: left; font-family: var(--mono); }
-  th { color: var(--dim); font-weight: 500; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width:1140px; margin:0 auto; padding:26px 20px 70px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size:18px; margin:28px 0 10px; }
+  h3 { font-size:15px; margin:22px 0 8px; }
+  .sub { color:var(--dim); margin:0 0 18px; max-width:800px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px;
+           padding:18px; margin:14px 0; }
+  #status { font-size:14px; padding:11px 14px; border-radius:8px; background:var(--panel2);
+            border:1px solid var(--line); margin-bottom:14px; }
+  #status.ok { border-color:var(--good); }
+  #status.err { border-color:var(--bad); color:#ffb4ae; white-space:pre-wrap; }
+  #progress { display:none; height:5px; background:#0b0e13; border-radius:3px;
+              overflow:hidden; margin:10px 0 4px; }
+  #progress-fill { height:100%; width:0; background:var(--accent); transition:width .15s; }
+  #progress-text { font-size:12px; color:var(--dim); min-height:17px; }
+  .toast { position:fixed; right:18px; bottom:18px; max-width:380px; padding:12px 16px;
+           border-radius:9px; background:var(--panel2); border:1px solid var(--line);
+           font-size:14px; opacity:0; transform:translateY(10px); pointer-events:none;
+           transition:opacity .2s, transform .2s; z-index:50; }
+  .toast.show { opacity:1; transform:translateY(0); }
+  .toast.ok { border-color:var(--good); } .toast.bad { border-color:var(--bad); }
+
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; border-bottom:1px solid var(--line); margin:22px 0 0; }
+  .tab { background:none; border:none; border-bottom:2px solid transparent; color:var(--dim);
+         padding:10px 14px; font-size:14px; font-weight:600; cursor:pointer; }
+  .tab:hover { color:var(--ink); }
+  .tab.on { color:var(--accent); border-bottom-color:var(--accent); }
+  .panel-tab { display:none; } .panel-tab.on { display:block; }
+
+  label { display:block; font-size:13px; color:var(--dim); margin-bottom:5px; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; }
+  input[type=range] { width:100%; }
+  select, button { background:var(--panel2); color:var(--ink); border:1px solid var(--line);
+                   border-radius:7px; padding:9px 13px; font-size:14px; width:100%; }
+  button { cursor:pointer; font-weight:600; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:disabled { opacity:.45; cursor:progress; }
+  button.primary { background:#1f6feb; border-color:#1f6feb; }
+  .btn-row { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; }
+  .btn-row > * { flex:1 1 160px; }
+  .val { color:var(--accent); font-variant-numeric:tabular-nums; font-weight:600; }
+
+  table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+  th, td { padding:7px 10px; text-align:right; border-bottom:1px solid var(--line); }
+  th:first-child, td:first-child { text-align:left; }
+  tr:first-child th { color:var(--dim); font-weight:600; font-size:12px;
+      text-transform:uppercase; letter-spacing:.04em; }
+  td.ok { color:var(--good); font-weight:600; } td.no { color:var(--bad); font-weight:600; }
+  .mono { font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:12.5px; }
+
+  .plane-main { width:100%; aspect-ratio:1; max-width:470px; border:1px solid var(--line);
+                border-radius:8px; cursor:crosshair; display:block; background:#0b0e13; }
+  .planes { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; }
+  .plane-small { width:100%; aspect-ratio:1; border:1px solid var(--line); border-radius:6px;
+                 display:block; background:#0b0e13; }
+  .plane-cap { font-size:12.5px; color:var(--dim); margin-top:6px; text-align:center; }
+  .plane-cap strong { color:var(--ink); display:block; font-size:13.5px; }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--dim); margin-top:10px; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; }
+
+  .arm-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(265px,1fr)); gap:16px; }
+  .arm-card { background:var(--panel2); border:1px solid var(--line); border-radius:9px; padding:14px; }
+  .arm-head { margin-bottom:10px; }
+  .arm-name { font-weight:700; font-size:14.5px; display:block; }
+  .arm-sub { font-size:12px; color:var(--dim); }
+  .arm-route { font-size:13.5px; padding:7px 11px; background:#0b0e13; border-left:3px solid;
+               border-radius:0 6px 6px 0; margin-bottom:12px; }
+  .gate-bars { display:flex; gap:5px; height:78px; align-items:flex-end; }
+  .gate-col { flex:1; display:flex; flex-direction:column; justify-content:flex-end;
+              align-items:center; height:100%; }
+  .gate-fill { width:100%; border-radius:2px 2px 0 0; min-height:2px; }
+  .gate-lab { font-size:10px; color:var(--dim); margin-top:3px; }
+  .gate-note { font-size:11.5px; color:var(--dim); margin:7px 0 10px; }
+  .arm-table th { font-size:12.5px; color:var(--dim); font-weight:500; text-transform:none;
+                  letter-spacing:0; padding:4px 0; }
+  .arm-table td { padding:4px 0; }
+
+  .cmp-row { display:grid; grid-template-columns:150px 1fr 70px; gap:12px; align-items:center;
+             margin-bottom:8px; font-size:13.5px; }
+  .cmp-track { height:18px; background:#0b0e13; border:1px solid var(--line);
+               border-radius:4px; overflow:hidden; }
+  .cmp-fill { display:block; height:100%; }
+  .cmp-val { text-align:right; font-variant-numeric:tabular-nums; color:var(--accent); font-weight:600; }
+
+  .charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; }
+  canvas.chart { width:100%; aspect-ratio:1.5; background:#0b0e13; border:1px solid var(--line);
+                 border-radius:7px; display:block; }
+
+  .check { font-size:13.5px; padding:11px 14px; border-radius:7px; background:#0b0e13;
+           border:1px solid var(--line); margin:12px 0; }
+  .note { font-size:13px; color:var(--dim); }
+  .dim { color:var(--dim); }
+  code { background:#0b0e13; padding:1px 5px; border-radius:4px; font-size:13px; }
+  .pill { display:inline-block; font-size:10.5px; font-weight:600; padding:2px 8px;
+          border-radius:11px; vertical-align:middle; }
+  .pill.live { background:#15301d; color:var(--good); border:1px solid #214d2c; }
+  .pill.stored { background:#2a2313; color:var(--warn); border:1px solid #4a3d19; }
+  .tag-res { color:var(--good); } .tag-unres { color:var(--warn); }
+  .callout { background:var(--panel2); border-left:3px solid var(--accent);
+             border-radius:0 7px 7px 0; padding:13px 16px; margin:14px 0; font-size:14px; }
+  .callout.warn { border-left-color:var(--warn); }
+  .err-box { display:none; color:#ffb4ae; font-size:13.5px; padding:10px 13px;
+             border:1px solid var(--bad); border-radius:7px; margin-top:12px; }
+  footer { margin-top:42px; padding-top:18px; border-top:1px solid var(--line);
+           font-size:13px; color:var(--dim); }
+  a { color:var(--accent); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>CAMoE — channel-aware routing, in your browser</h1>
-  <p class="sub">
-    The three published checkpoints, exported to ONNX and run client-side with
-    onnxruntime-web. No server, no Python, no inference API — the weights are
-    downloaded once and every number below is computed on this page.
-  </p>
+<div id="toast" class="toast"></div>
 
-  <div id="status">loading onnxruntime-web…</div>
+<h1>CAMoE — channel-aware routing</h1>
+<p class="sub">An edge device can answer a query itself, cheaply and badly, or send it to a
+specialist model over a radio link that costs something to use and is sometimes bad. This is a
+mixture of four specialist experts plus a local fallback, where the router also sees how good
+the link is — so it can decide, per query, whether the specialist is worth the transmission.</p>
 
-  <div class="grid">
-    <div class="card">
-      <h2>One decision</h2>
+<div id="status">starting…</div>
+<div id="progress"><div id="progress-fill"></div></div>
+<div id="progress-text"></div>
 
-      <label for="arm">Gate — what it is allowed to see</label>
-      <select id="arm">
-        <option value="channel">channel — features + true channel quality</option>
-        <option value="blind">blind — features only</option>
-        <option value="decoy">decoy — features + a noise scalar (capacity-matched control)</option>
-      </select>
+<div class="callout">
+  <strong>Click anywhere on the plane.</strong> Each point in it is a query. The background
+  shows which route the gate picks for every point; the crosshair is the one you selected.
+  Move the channel-quality slider and watch the map change — for the channel-aware model.
+  The blind model's map cannot change, because its gate never sees the channel. Everything is
+  computed in this browser when you ask for it, except where it says
+  <span class="pill stored">stored</span>.
+</div>
 
-      <label for="x1">feature x₁ — <span class="val" id="x1v">0.00</span></label>
-      <input type="range" id="x1" min="-3" max="3" step="0.05" value="0">
+<div class="tabs">
+  <button class="tab on" data-panel="p-route">Route one query</button>
+  <button class="tab" data-panel="p-maps">Routing maps</button>
+  <button class="tab" data-panel="p-batch">Batch experiment</button>
+  <button class="tab" data-panel="p-sweep">Channel sweep</button>
+  <button class="tab" data-panel="p-stored">Stored results</button>
+  <button class="tab" data-panel="p-about">How to read this</button>
+</div>
 
-      <label for="x2">feature x₂ — <span class="val" id="x2v">0.00</span></label>
-      <input type="range" id="x2" min="-3" max="3" step="0.05" value="0">
-
-      <label for="cq">channel quality c — <span class="val" id="cqv">0.50</span></label>
-      <input type="range" id="cq" min="0" max="1" step="0.01" value="0.5">
-
-      <div id="noiseRow" style="display:none">
-        <label for="dn">decoy noise scalar — <span class="val" id="dnv">0.50</span></label>
-        <input type="range" id="dn" min="0" max="1" step="0.01" value="0.5">
+<!-- ============================ ROUTE ONE QUERY ============================ -->
+<div class="panel-tab on" id="p-route">
+  <div class="panel">
+    <div style="display:grid; grid-template-columns:minmax(260px,470px) 1fr; gap:22px; align-items:start">
+      <div>
+        <canvas class="plane-main" id="plane-main" width="470" height="470"></canvas>
+        <div class="legend" id="map-legend"></div>
       </div>
-
-      <div class="readout" id="readout" style="margin-top:16px"></div>
-
-      <div class="bars" id="bars"></div>
-      <p class="note" style="margin-top:10px">
-        Routes 0&ndash;3 are the <em>remote</em> specialist experts; route 4 is the
-        <em>local</em> fallback. Communication cost is charged only for a remote
-        pick, and scales with <code>(1 &minus; c)</code> &mdash; so it vanishes at
-        <code>c = 1</code> however the gate routes.
-      </p>
-    </div>
-
-    <div class="card">
-      <h2>Channel sweep — the mechanism</h2>
-      <canvas id="sweep" width="900" height="460"></canvas>
-      <div class="note" id="sweepNote"></div>
+      <div>
+        <div class="controls">
+          <div>
+            <label>Channel quality <span class="val" id="channel-v">0.50</span>
+              <span class="dim">(1 = good link)</span></label>
+            <input type="range" id="channel" min="0" max="1" step="0.01" value="0.5">
+          </div>
+          <div>
+            <label>Background map shows</label>
+            <select id="main-arm">
+              <option value="channel">Channel-aware gate</option>
+              <option value="blind">Blind gate</option>
+              <option value="decoy">Decoy gate (control)</option>
+            </select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="primary" id="btn-query">Re-route this query</button>
+          <button id="btn-random-point">Random point from the data</button>
+          <button id="btn-reset-point">Reset</button>
+        </div>
+        <p class="note" id="query-pos" style="margin-top:14px"></p>
+        <div class="check" id="oos-warning" style="display:none; border-color:#d29922"></div>
+        <div class="err-box" id="query-error"></div>
+      </div>
     </div>
   </div>
 
-  <div class="card" style="margin-top:18px">
-    <h2>What this page shows, and what it does not</h2>
-    <p class="note">
-      The sweep runs <strong>21 forward passes per arm</strong> — 63 in total — in your
-      browser and plots the share of samples routed to a <em>remote</em> expert
-      against channel quality. Only the <code>channel</code> arm's curve moves. That is the mechanism
-      the project claims, and it is the part that is clean.
-    </p>
-    <p class="note">
-      <strong>It is not evidence about accuracy.</strong> These are single-seed
-      (seed 0) checkpoints. The pre-registered contrast over 60 seeds is
-      <code>channel − decoy = +3.699</code>, 95 % CI <code>[+2.163, +5.210]</code>,
-      p &lt; 0.0001. The interval excludes zero, so the advantage is real — but the
-      point estimate clears the 3.0-point smallest effect of interest fixed in
-      advance while the <em>lower bound does not</em>. Statistical superiority with
-      practical relevance estimated, not established.
-    </p>
-    <p class="note">
-      <strong>Synthetic by construction.</strong> Four Gaussian clusters with an XOR
-      split, a uniform channel-quality scalar, an analytic cost model. No radio link
-      and no real traffic.
-    </p>
-    <p class="note">
-      <strong>The decoy arm takes its noise as an input here.</strong> In PyTorch that
-      scalar comes from a generator held on the module. <code>forward()</code>
-      advances that generator on every call, so repeated passes on the same input
-      drift: 76.00, then 75.75, 75.75, 75.75 % accuracy. The model's own
-      <code>hard_route()</code> calls <code>reset_decoy_rng()</code> first and is
-      repeatable — that is the evaluation path to use, and a reported decoy number
-      taken from a plain <code>forward()</code> is the first call after loading.
-      Either way a traced graph cannot carry a mutable RNG stream, so rather than
-      freeze one draw and pass it off as the model, the export exposes the scalar
-      and this page gives you the slider.
-    </p>
-    <p class="note">
-      Exported at opset 17. Agreement with PyTorch was measured, not assumed: worst
-      relative deviation <code>2.7e-07</code> across logits, gate weights and
-      communication cost, with routing decisions identical on every sample
-      (<code>tests/test_onnx_equivalence.py</code>).
-      Weights: <a href="https://huggingface.co/Nathan226/camoe-channel-aware-moe">Nathan226/camoe-channel-aware-moe</a>.
-      Code: <a href="https://github.com/kabNath/Camoe">kabNath/Camoe</a>.
-    </p>
+  <h2>What each gate did with this query <span class="pill live">live</span></h2>
+  <div class="arm-cards" id="arm-cards"></div>
+  <div class="panel">
+    <h3 style="margin-top:0">Communication cost</h3>
+    <p class="note" id="cost-note" style="margin-bottom:0"></p>
   </div>
 </div>
 
-<!-- onnxruntime-web 1.20.1, vendored from npm and shipped IN this payload.
-     No CDN and no third-party request. runtime-boot.js checks every asset
-     before touching the runtime, because this Space once deployed without
-     its ort/ directory and reported only "onnxruntime-web did not load". -->
+<!-- ============================== ROUTING MAPS ============================== -->
+<div class="panel-tab" id="p-maps">
+  <div class="panel">
+    <p style="margin-top:0">The same plane under all three gates, at the channel quality set on
+    the first tab. Each pixel is a query; its colour is the route that gate picks for it.</p>
+    <div class="planes">
+      <div>
+        <canvas class="plane-small" id="plane-channel" width="470" height="470"></canvas>
+        <div class="plane-cap"><strong>Channel-aware</strong>gate sees channel quality</div>
+      </div>
+      <div>
+        <canvas class="plane-small" id="plane-blind" width="470" height="470"></canvas>
+        <div class="plane-cap"><strong>Blind</strong>gate sees only the point</div>
+      </div>
+      <div>
+        <canvas class="plane-small" id="plane-decoy" width="470" height="470"></canvas>
+        <div class="plane-cap"><strong>Decoy (control)</strong>gate sees a random scalar</div>
+      </div>
+    </div>
+    <div class="legend" style="margin-top:14px" id="map-legend-2"></div>
+  </div>
+
+  <h2>Share of the plane routed to the local fallback <span class="pill live">live</span></h2>
+  <div class="panel">
+    <div id="local-share"></div>
+    <p class="note" style="margin-top:12px">Go back to the first tab and move the channel slider.
+    The channel-aware share should move; the blind share cannot, since its gate has no channel
+    input at all. The decoy gate has an extra input but a meaningless one — if its share moved
+    like the channel-aware model's, the channel input would not be what is doing the work.</p>
+  </div>
+</div>
+
+<!-- ============================ BATCH EXPERIMENT ============================ -->
+<div class="panel-tab" id="p-batch">
+  <div class="panel">
+    <p style="margin-top:0">Draws points from the same distribution the models were trained on
+    and scores all three at the channel quality set on the first tab. Because the page knows the
+    task's generative rule, it knows each point's true class and can report accuracy, not just
+    agreement.</p>
+    <div class="controls">
+      <div>
+        <label>Sample size <span class="val" id="batch-n-v">800</span> points</label>
+        <input type="range" id="batch-n" min="100" max="4000" step="100" value="800">
+      </div>
+      <div>
+        <label>Seed <span class="val" id="batch-seed-v">0</span></label>
+        <input type="range" id="batch-seed" min="0" max="999" step="1" value="0">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="primary" id="btn-batch">Run batch experiment</button>
+    </div>
+  </div>
+  <h2>Results on this sample <span class="pill live">live</span></h2>
+  <p class="note" id="batch-caption">Not run yet.</p>
+  <div class="panel">
+    <table id="batch-table"></table>
+    <div class="check" id="batch-contrast" style="margin-top:16px">Not run yet.</div>
+  </div>
+</div>
+
+<!-- ============================= CHANNEL SWEEP ============================= -->
+<div class="panel-tab" id="p-sweep">
+  <div class="panel">
+    <p style="margin-top:0">Scores the same sample at eleven channel-quality values, for each of
+    the three models, and plots what happens.</p>
+    <div class="controls">
+      <div>
+        <label>Sample size <span class="val" id="sweep-n-v">400</span> points</label>
+        <input type="range" id="sweep-n" min="100" max="2000" step="100" value="400">
+      </div>
+      <div>
+        <label>Seed <span class="val" id="sweep-seed-v">0</span></label>
+        <input type="range" id="sweep-seed" min="0" max="999" step="1" value="0">
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="primary" id="btn-sweep">Run channel sweep</button>
+    </div>
+  </div>
+  <h2>Accuracy, cost and routing against link quality <span class="pill live">live</span></h2>
+  <p class="note" id="sweep-caption">Not run yet.</p>
+  <div class="panel">
+    <div class="charts">
+      <canvas class="chart" id="chart-acc" width="600" height="400"></canvas>
+      <canvas class="chart" id="chart-cost" width="600" height="400"></canvas>
+      <canvas class="chart" id="chart-local" width="600" height="400"></canvas>
+    </div>
+    <div class="legend" id="sweep-legend" style="margin-top:12px"></div>
+    <div class="check" id="sweep-read" style="margin-top:14px">Run the sweep to see this.</div>
+  </div>
+</div>
+
+<!-- =============================== STORED =============================== -->
+<div class="panel-tab" id="p-stored">
+  <div class="callout warn">
+    These are <span class="pill stored">stored</span> figures recorded when the checkpoints were
+    trained, kept here so the live numbers have something to be read against.
+  </div>
+  <div class="panel">
+    <table id="stored-table"></table>
+    <p class="note" style="margin-top:12px">Averaged over the six channel-quality values the
+    training script recorded. The weights digest covers the parameter tensors only, not the
+    file, so it stays stable across re-saves of the same model.</p>
+  </div>
+
+  <h2>The project's actual result</h2>
+  <div class="panel">
+    <p>The routing mechanism is what this project demonstrates, and it is the part that is
+    clean: the channel-aware gate shifts work to the local fallback as the link degrades, and
+    the blind gate cannot. You can watch that happen on the sweep tab.</p>
+    <p>It is <strong>not</strong> evidence about accuracy. The checkpoints served here are
+    single-seed (seed 0). The pre-registered contrast over 60 seeds is
+    <strong>channel − decoy = +3.699, 95% CI [+2.163, +5.210], p &lt; 0.0001</strong>. The
+    interval excludes zero, so the advantage is real — but the point estimate clears the
+    3.0-point smallest effect of interest fixed in advance while the lower bound does not.
+    Statistical superiority with practical relevance estimated, not established.</p>
+    <p class="note">Anything you compute on the batch tab is one draw from one seed. It cannot
+    reproduce that interval and should not be read as doing so.</p>
+  </div>
+
+  <h2>What this is not</h2>
+  <div class="panel">
+    <p class="note" style="margin-bottom:0">Synthetic by construction. Four Gaussian clusters
+    with an XOR split, a uniform channel-quality scalar, an analytic cost model. No radio link
+    and no real traffic. The cost function is <code>(1 − channel) × 1.0</code> per remote query
+    by definition, not a measurement of anything.</p>
+  </div>
+</div>
+
+<!-- =============================== ABOUT =============================== -->
+<div class="panel-tab" id="p-about">
+  <div class="panel">
+    <h3 style="margin-top:0">The problem</h3>
+    <p>A device receives queries it could answer locally with a small, weak model, or forward to
+    one of several specialist models that live elsewhere. Forwarding costs bandwidth, and the
+    link quality varies. A router that knows the link quality can trade accuracy against
+    transmission per query, instead of committing to one policy in advance.</p>
+
+    <h3>The task</h3>
+    <p>Two-dimensional points in four Gaussian clusters on a circle of radius 3. Inside each
+    cluster the two classes are interleaved by an XOR on the local coordinates, giving eight
+    classes in total. That structure is deliberate: a <em>linear</em> local fallback can tell
+    which cluster a point is in but cannot separate the two interleaved sub-classes, so it tops
+    out near 50% within a cluster. A nonlinear specialist for that cluster can. So the local
+    fallback is genuinely cheaper and genuinely worse, which is the trade the router has to make.</p>
+
+    <h3>Three models, same experts, different gates</h3>
+    <table>
+      <tr><th>Model</th><th>What its gate sees</th><th>Why it exists</th></tr>
+      <tr><td>Channel-aware</td><td>the point and the channel-quality scalar</td>
+          <td>the proposal</td></tr>
+      <tr><td>Blind</td><td>the point only</td>
+          <td>shows what the channel input buys</td></tr>
+      <tr><td>Decoy</td><td>the point and a <em>random</em> scalar</td>
+          <td>the control that matters: if a meaningless extra input produced the same
+              behaviour, the channel input would not be what is doing the work</td></tr>
+    </table>
+
+    <h3>What you can change</h3>
+    <table>
+      <tr><th>Control</th><th>Effect</th></tr>
+      <tr><td>Query point</td><td>Click or drag the plane. Which cluster it falls in decides
+        which specialist is the right one; where it falls within the cluster decides the
+        sub-class, which only a nonlinear expert can get right.</td></tr>
+      <tr><td>Channel quality</td><td>A real input to the channel-aware gate, in [0, 1].
+        1 is a perfect link. It also sets the cost of any remote route:
+        <code>(1 − quality) × 1.0</code>.</td></tr>
+      <tr><td>Sample size and seed</td><td>Which and how many points the batch and sweep
+        experiments draw from the training distribution.</td></tr>
+    </table>
+    <p class="note">The experts and the gates are fixed — these are trained checkpoints, not
+    something the page retrains. There is no control that changes the models, because there
+    could not be an honest one.</p>
+
+    <h3>How to read the plane</h3>
+    <p>Each pixel is a query, coloured by the route that gate picks for it. The dashed circles
+    are one standard deviation of each training cluster. A point far outside them is
+    extrapolation: the page warns when your query is more than 3σ out, because a confident
+    prediction there means nothing.</p>
+
+    <h3>What is supported</h3>
+    <p>Supported: the channel-aware gate moves work to the local fallback as the link degrades,
+    and that shows up as lower mean communication cost. The blind gate cannot do this. That
+    mechanism is visible directly in the routing maps and the sweep.</p>
+    <p>Not supported: that channel-awareness improves accuracy by a practically meaningful
+    margin. The pre-registered interval over 60 seeds excludes zero but its lower bound sits
+    below the effect size fixed in advance. Also not supported: anything about real radio links.</p>
+  </div>
+</div>
+
+<footer>
+  <strong>CAMoE</strong> ·
+  <a href="https://github.com/kabNath/Camoe">GitHub</a> ·
+  <a href="https://pypi.org/project/camoe/">PyPI</a> ·
+  <a href="https://huggingface.co/Nathan226/camoe-channel-aware-moe">Model</a> ·
+  <code>pip install camoe</code><br>
+  Three ONNX graphs (opset 17) and onnxruntime-web 1.20.1 are vendored with this page; no CDN
+  and no server are contacted after it loads. MIT licensed.
+</footer>
+
+</div>
+
 <script src="runtime-boot.js"></script>
-<script>
-const ARMS = ["channel", "blind", "decoy"];
-const sessions = {};
-let ready = false;
-const statusEl = document.getElementById("status");
-
-function setStatus(msg, isErr) {
-  statusEl.textContent = msg;
-  statusEl.className = isErr ? "err" : "";
-}
-
-async function boot() {
-  try {
-    const {ort: rt, source, warnings} = await OrtBoot.boot({
-      extraAssets: ARMS.map(a => `camoe_${a}_seed0.onnx`),
-      onProgress: (m) => setStatus(m),
-    });
-    window.ort = rt;
-    ort.env.wasm.numThreads = 1;
-    for (const a of ARMS) {
-      sessions[a] = await ort.InferenceSession.create(`camoe_${a}_seed0.onnx`, {
-        executionProviders: ["wasm"],
-      });
-    }
-    ready = true;
-    const names = sessions.decoy.inputNames.join(", ");
-    setStatus(`ready — 3 models in this browser, onnxruntime-web 1.20.1 (${source})` +
-      ` · decoy inputs: ${names}` + (warnings.length ? ` · note: ${warnings.join("; ")}` : ""));
-    refresh();
-    sweep();
-  } catch (e) {
-    setStatus("could not start: " + e.message, true);
-  }
-}
-
-function tensor(arr, dims) {
-  return new ort.Tensor("float32", Float32Array.from(arr), dims);
-}
-
-async function run(arm, xs, cs, noise, outputs) {
-  const n = cs.length;
-  const feeds = {
-    features: tensor(xs, [n, 2]),
-    channel_quality: tensor(cs, [n, 1]),
-  };
-  if (sessions[arm].inputNames.includes("decoy_noise")) {
-    feeds.decoy_noise = tensor(noise, [n, 1]);
-  }
-  // Ask for exactly the outputs the caller will read. Fetching all three on
-  // every sweep step made the runtime complain about the 1-D comm_cost it was
-  // never asked for.
-  return sessions[arm].run(feeds, outputs || ["logits", "soft_weights", "comm_cost"]);
-}
-
-// route_is_remote on the model is [1, 1, 1, 1, 0]: the four specialist experts
-// are the REMOTE ones and index 4 is the local fallback. Getting this backwards
-// inverts the whole sweep -- it plots the local share and the channel curve
-// appears to fall as the channel improves.
-const ROUTE_NAMES = ["remote 0", "remote 1", "remote 2", "remote 3", "local"];
-const ROUTE_IS_REMOTE = [1, 1, 1, 1, 0];
-const REMOTE_SET = new Set([0, 1, 2, 3]);
-
-function softmaxArgmax(a) {
-  let bi = 0;
-  for (let i = 1; i < a.length; i++) if (a[i] > a[bi]) bi = i;
-  return bi;
-}
-
-async function refresh() {
-  if (!ready) return;
-  const arm = document.getElementById("arm").value;
-  const x1 = parseFloat(document.getElementById("x1").value);
-  const x2 = parseFloat(document.getElementById("x2").value);
-  const c  = parseFloat(document.getElementById("cq").value);
-  const dn = parseFloat(document.getElementById("dn").value);
-  document.getElementById("x1v").textContent = x1.toFixed(2);
-  document.getElementById("x2v").textContent = x2.toFixed(2);
-  document.getElementById("cqv").textContent = c.toFixed(2);
-  document.getElementById("dnv").textContent = dn.toFixed(2);
-  document.getElementById("noiseRow").style.display = arm === "decoy" ? "block" : "none";
-
-  const out = await run(arm, [x1, x2], [c], [dn],
-                        ["logits", "soft_weights", "comm_cost"]);
-  const logits = Array.from(out.logits.data);
-  const soft = Array.from(out.soft_weights.data);
-  const cost = out.comm_cost.data[0];
-
-  const route = softmaxArgmax(soft);
-  const isRemote = REMOTE_SET.has(route);
-  const cls = softmaxArgmax(logits);
-
-  document.getElementById("readout").innerHTML =
-    `predicted class <b>${cls}</b> &nbsp;·&nbsp; route ` +
-    `<span class="pill ${isRemote ? "remote" : "local"}">${ROUTE_NAMES[route] || route}</span>` +
-    `<br>communication cost <b>${cost.toFixed(4)}</b>` +
-    (c >= 0.999 ? " &nbsp;<span style='color:var(--dim)'>(zero at c=1 by construction)</span>" : "");
-
-  document.getElementById("bars").innerHTML = soft.map((w, i) => {
-    const remote = REMOTE_SET.has(i);
-    return `<div class="bar"><span class="name">${ROUTE_NAMES[i] || i}</span>` +
-      `<span class="track"><span class="fill ${remote ? "remote" : "local"}" ` +
-      `style="width:${(w * 100).toFixed(1)}%"></span></span>` +
-      `<span class="pct">${(w * 100).toFixed(1)}%</span></div>`;
-  }).join("");
-}
-
-const CURVES = {};
-
-async function sweep() {
-  if (!ready) return;
-  const N = 96, STEPS = 21;
-  // Same distribution the model was trained on: camoe.data.make_clusters --
-  // four Gaussian clusters of spread 0.55 on a circle of radius 3. Sweeping a
-  // uniform cloud instead measures the gate off its own data distribution and
-  // reverses the direction of the curve, which is not a property of the model.
-  let s = 12345;
-  const u = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  const gauss = () => {           // Box-Muller
-    const a = Math.max(u(), 1e-12), b = u();
-    return Math.sqrt(-2 * Math.log(a)) * Math.cos(2 * Math.PI * b);
-  };
-  const K = 4, RADIUS = 3.0, SPREAD = 0.55;
-  const xs = [];
-  for (let i = 0; i < N; i++) {
-    const k = i % K;
-    const cx = RADIUS * Math.cos((2 * Math.PI * k) / K);
-    const cy = RADIUS * Math.sin((2 * Math.PI * k) / K);
-    xs.push(cx + SPREAD * gauss(), cy + SPREAD * gauss());
-  }
-  const noise = []; for (let i = 0; i < N; i++) noise.push(u());
-
-  for (const arm of ARMS) {
-    const pts = [];
-    for (let k = 0; k < STEPS; k++) {
-      const c = k / (STEPS - 1);
-      const cs = new Array(N).fill(c);
-      const out = await run(arm, xs, cs, noise, ["soft_weights"]);
-      const soft = out.soft_weights.data;
-      const R = soft.length / N;
-      let remote = 0;
-      for (let i = 0; i < N; i++) {
-        let bi = 0;
-        for (let j = 1; j < R; j++) if (soft[i * R + j] > soft[i * R + bi]) bi = j;
-        if (REMOTE_SET.has(bi)) remote++;
-      }
-      pts.push([c, remote / N]);
-    }
-    CURVES[arm] = pts;
-  }
-  draw();
-  const span = (a) => {
-    const v = CURVES[a].map((p) => p[1]);
-    return (Math.max(...v) - Math.min(...v));
-  };
-  document.getElementById("sweepNote").innerHTML =
-    `Remote-routing share over ${N} points drawn from the training distribution (four Gaussian clusters, radius 3, spread 0.55), ${STEPS} channel values, ` +
-    `${ARMS.length * STEPS} forward passes run here. Range across c: ` +
-    ARMS.map((a) => `<code>${a} ${(span(a) * 100).toFixed(1)}pp</code>`).join(" · ") +
-    `. Only <code>channel</code> responds; a flat line is what the two controls are for.`;
-}
-
-function draw() {
-  const cv = document.getElementById("sweep");
-  const ctx = cv.getContext("2d");
-  const W = cv.width, H = cv.height, P = 52;
-  ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = "#272b35"; ctx.fillStyle = "#9aa1b1";
-  ctx.font = "20px ui-monospace, monospace"; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(P, P / 2); ctx.lineTo(P, H - P); ctx.lineTo(W - 12, H - P); ctx.stroke();
-  for (let g = 0; g <= 4; g++) {
-    const y = H - P - (g / 4) * (H - P - P / 2);
-    ctx.strokeStyle = "#1e222b"; ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - 12, y); ctx.stroke();
-    ctx.fillText((g * 25) + "%", 4, y + 7);
-  }
-  ctx.fillText("c = 0", P - 6, H - P + 26);
-  ctx.fillText("1", W - 24, H - P + 26);
-  const colors = { channel: "#6ea8fe", blind: "#4cc38a", decoy: "#e5a33c" };
-  for (const arm of ARMS) {
-    const pts = CURVES[arm]; if (!pts) continue;
-    ctx.strokeStyle = colors[arm]; ctx.lineWidth = 3; ctx.beginPath();
-    pts.forEach(([c, r], i) => {
-      const x = P + c * (W - 12 - P);
-      const y = H - P - r * (H - P - P / 2);
-      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-    });
-    ctx.stroke();
-  }
-  let lx = P + 14;
-  for (const arm of ARMS) {
-    ctx.fillStyle = colors[arm];
-    ctx.fillRect(lx, P / 2 - 6, 22, 5);
-    ctx.fillText(arm, lx + 28, P / 2);
-    lx += 28 + ctx.measureText(arm).width + 26;
-  }
-}
-
-for (const id of ["arm", "x1", "x2", "cq", "dn"]) {
-  document.getElementById(id).addEventListener("input", refresh);
-}
-document.getElementById("arm").addEventListener("change", () => { refresh(); });
-boot();
-</script>
+<script src="camoe-task.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
