@@ -63,6 +63,8 @@ class Gate(nn.Module):
         channel_aware: bool = True,
         decoy_scalar: bool = False,
         decoy_seed: int = 0,
+        const_scalar: bool = False,
+        const_value: float = 0.5,
     ) -> None:
         """``decoy_scalar`` gives the gate an extra scalar input that is random
         noise, statistically independent of the channel, while the cost model
@@ -71,11 +73,18 @@ class Gate(nn.Module):
         parameters that come with it?" See benchmarks/ablation_decoy.py.
         """
         super().__init__()
-        if channel_aware and decoy_scalar:
-            raise ValueError("decoy_scalar is a control for channel_aware; set only one")
+        if sum((channel_aware, decoy_scalar, const_scalar)) > 1:
+            raise ValueError("channel_aware, decoy_scalar and const_scalar are "
+                             "mutually exclusive controls; set at most one")
         self.channel_aware = channel_aware
         self.decoy_scalar = decoy_scalar
         self.decoy_seed = decoy_seed
+        # const_scalar feeds a fixed value: same input width and parameter count
+        # as the channel gate, but the extra feature does not vary at all. It
+        # separates "one more weight per hidden unit" from "one more *varying*
+        # input". See PREREGISTRATION.md section 7.
+        self.const_scalar = const_scalar
+        self.const_value = const_value
         # The decoy noise is drawn from a generator the gate owns, not from the
         # global RNG. During training it advances, so every step sees fresh,
         # independent noise -- which is what the control requires. At evaluation
@@ -83,7 +92,7 @@ class Gate(nn.Module):
         # arm's reported numbers are reproducible. Without this the arm's
         # accuracy moves between runs of the same checkpoint.
         self._decoy_gen: torch.Generator | None = None
-        gate_in = in_dim + (1 if (channel_aware or decoy_scalar) else 0)
+        gate_in = in_dim + (1 if (channel_aware or decoy_scalar or const_scalar) else 0)
         self.net = nn.Sequential(
             nn.Linear(gate_in, hidden),
             nn.ReLU(),
@@ -113,6 +122,8 @@ class Gate(nn.Module):
             decoy = torch.rand(channel.shape, generator=self._decoy_gen,
                                dtype=channel.dtype, device=channel.device)
             inp = torch.cat([x, decoy], dim=-1)
+        elif self.const_scalar:
+            inp = torch.cat([x, torch.full_like(channel, self.const_value)], dim=-1)
         else:
             inp = x
         return self.net(inp)
