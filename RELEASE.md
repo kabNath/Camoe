@@ -120,6 +120,24 @@ checkpoints reproduce their recorded evaluation exactly — verified on reload.
 - **Percentage cost reduction is not reportable** — the ratio explodes when the
   baseline's cost is near zero. Only absolute differences are published.
 
+## Release acceptance criteria — language
+
+English is the default language of every public-facing and technical artifact
+in this repository: source and comments, docstrings, README, technical
+documentation, research reports, experimental protocols, benchmark reports,
+tables, figures, notebooks, model cards, interfaces, Hugging Face assets,
+commit messages, pull requests, changelogs, release notes, and installation
+and deployment guides.
+
+**Gate, run before tagging:**
+
+```bash
+python scripts/check_english.py --commits     # must print PASS
+```
+
+Audited 2026-12-15: **no French prose found** in any tracked file or in this
+branch's commit messages. Git history is not rewritten to change its language.
+
 ## 10. Publication procedure
 
 Tag and release — no authorisation needed, the repository is already public:
