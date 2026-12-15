@@ -209,6 +209,9 @@ async function runQuery() {
     renderQuery(out, truth, sig);
     drawPlane($('#plane-main'), C.maps[$('#main-arm').value], {query: C.query});
     ARMS.forEach(a => drawPlane($(`#plane-${a}`), C.maps[a], {query: C.query}));
+    const agree = ARMS.filter(a => out[a].pred === truth.label).length;
+    toast(`Routed through 3 gates · ${agree}/3 got class ${truth.label} right · ` +
+          `channel-aware went to ${routeName(out.channel.route)}`, agree ? 'ok' : '');
   } catch (e) {
     toast('Query failed: ' + e.message, 'bad');
     $('#query-error').textContent = 'The query did not complete: ' + e.message;
