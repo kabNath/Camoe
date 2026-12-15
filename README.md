@@ -3,6 +3,8 @@
 [![tests](https://github.com/kabNath/camoe/actions/workflows/ci.yml/badge.svg)](https://github.com/kabNath/camoe/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![PyPI](https://img.shields.io/pypi/v/camoe.svg)](https://pypi.org/project/camoe/)
+[![Release](https://img.shields.io/github/v/release/kabNath/camoe)](https://github.com/kabNath/camoe/releases/latest)
 
 > A small, runnable proof-of-concept: a Mixture-of-Experts router that looks at **wireless channel quality** before deciding whether to pay for a remote specialist expert or fall back to a cheap local one.
 
@@ -16,6 +18,39 @@ python demo.py
 ![Routing animation](assets/routing_animation.gif)
 
 *As the channel quality sweeps from poor to good, the gate shifts from the grey local fallback to the coloured remote specialists — a policy it learned on its own.*
+
+## Install
+
+```bash
+pip install camoe
+```
+
+Published on PyPI as [`camoe`](https://pypi.org/project/camoe/); the
+distributions and the three pretrained checkpoints are also attached to the
+[v0.1.0 release](https://github.com/kabNath/camoe/releases/tag/v0.1.0).
+
+Verified from the published wheel, not from this working tree:
+
+```python
+import torch
+from camoe.model import ChannelAwareMoE
+
+ck = torch.load("camoe_channel_seed0.pt", map_location="cpu", weights_only=False)
+m = ChannelAwareMoE(**ck["arm_kwargs"])
+m.load_state_dict(ck["state_dict"]); m.eval()
+
+from camoe import data
+X, y = data.make_clusters(n_per_cluster=200, n_clusters=4, seed=123)
+ch = data.sample_channel(len(X), seed=123).reshape(-1, 1)
+logits, gate, comm_cost = m(X, ch)        # accuracy 0.8300 on this draw
+```
+
+Running that against the PyPI package reproduces the routing mechanism: the
+remote-routing rate of the `channel` checkpoint rises 0.0 -> 0.716 as channel
+quality goes 0 -> 1 (correlation +0.978 on seed 0), while the `blind` and
+`decoy` checkpoints are exactly flat at 0.1975 and 0.0113. That flatness is the
+point of those two arms, and it matches the pre-registered 60-seed run, where
+their routing correlation is exactly 0.000.
 
 ## The idea in one sentence
 
