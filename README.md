@@ -150,7 +150,7 @@ A channel-aware gate is compared against an identical baseline whose gate cannot
 <details>
 <summary>Why this replaced the previous single-seed table (and why "−44%" is gone)</summary>
 
-The earlier README reported seed 0 alone: accuracy 0.769 → 0.826 (+5.8 points) and communication cost 0.102 → 0.057 (−44%), noting the numbers were "deterministic with the default seed". Both reproduce exactly — re-verified on different hardware on 2026-12-15 — but one seed cannot distinguish an effect from a draw.
+The earlier README reported seed 0 alone: accuracy 0.769 → 0.826 (+5.8 points) and communication cost 0.102 → 0.057 (−44%), noting the numbers were "deterministic with the default seed". Both reproduce exactly **in the environment that produced them** — but not on different hardware, and one seed cannot distinguish an effect from a draw either way. CI regenerating the checkpoints on Python 3.11 gets 0.830 / 0.839 / 0.792 against the manifest's 0.826 / 0.769 / 0.739, with the blind arm moving 7 points; repeated runs inside either environment are bit-identical. See [MODEL_CARD.md](MODEL_CARD.md) for the full table.
 
 Running 15 seeds showed two things:
 
