@@ -167,9 +167,11 @@
   </div>
 </div>
 
-<!-- onnxruntime-web 1.20.1, vendored from npm. No CDN and no third-party
-     request: the page works offline and sends nothing anywhere. -->
-<script src="ort/ort.wasm.min.js"></script>
+<!-- onnxruntime-web 1.20.1, vendored from npm and shipped IN this payload.
+     No CDN and no third-party request. runtime-boot.js checks every asset
+     before touching the runtime, because this Space once deployed without
+     its ort/ directory and reported only "onnxruntime-web did not load". -->
+<script src="runtime-boot.js"></script>
 <script>
 const ARMS = ["channel", "blind", "decoy"];
 const sessions = {};
@@ -183,10 +185,11 @@ function setStatus(msg, isErr) {
 
 async function boot() {
   try {
-    if (typeof ort === "undefined") throw new Error("onnxruntime-web did not load");
-    // Must be an absolute URL: a bare relative path is treated as a module
-    // specifier when the runtime imports its .mjs glue, and fails to resolve.
-    ort.env.wasm.wasmPaths = new URL("ort/", document.baseURI).href;
+    const {ort: rt, source, warnings} = await OrtBoot.boot({
+      extraAssets: ARMS.map(a => `camoe_${a}_seed0.onnx`),
+      onProgress: (m) => setStatus(m),
+    });
+    window.ort = rt;
     ort.env.wasm.numThreads = 1;
     for (const a of ARMS) {
       sessions[a] = await ort.InferenceSession.create(`camoe_${a}_seed0.onnx`, {
@@ -195,8 +198,8 @@ async function boot() {
     }
     ready = true;
     const names = sessions.decoy.inputNames.join(", ");
-    setStatus(`ready — 3 models in this browser, ${ort.env.versions
-      ? "onnxruntime-web " + (ort.env.versions.web || "1.20.1") : "onnxruntime-web"} · decoy inputs: ${names}`);
+    setStatus(`ready — 3 models in this browser, onnxruntime-web 1.20.1 (${source})` +
+      ` · decoy inputs: ${names}` + (warnings.length ? ` · note: ${warnings.join("; ")}` : ""));
     refresh();
     sweep();
   } catch (e) {
