@@ -21,11 +21,16 @@ probability and cost on the page is a live forward pass.
 scalar channel quality drawn uniformly, an analytic cost model. No radio link,
 no real traffic, no language model. The demo shows a mechanism, not a product.
 
-What the experiments support, over 15 paired seeds: a mean accuracy gain of
-**+5.76 points, 95 % CI [+2.20, +9.07]** over a channel-blind gate, with a
-decoy-input control showing that extra gate capacity cannot account for it.
-Three of the 15 seeds favoured the blind baseline. Full method, limitations and
-raw numbers: [github.com/kabNath/Camoe](https://github.com/kabNath/Camoe).
+Over 15 paired seeds the channel-aware gate gains **+5.76 accuracy points,
+95 % CI [+2.20, +9.07]** and a lower communication cost against a channel-blind
+gate, and it is the only arm whose routing responds to the channel at all
+(0.7 % remote at *c* = 0, 65 % at *c* = 1). Whether the accuracy gain comes from
+the channel *information* rather than from the gate having one more input is
+**open**: a capacity-matched control fed pure noise recovers +4.29 of those
+points, and the channel-vs-noise contrast is +1.46 at p = 0.39 — underpowered
+at n = 15, not refuted. Three of the 15 seeds favoured the blind baseline. Full
+method, limitations and raw numbers:
+[github.com/kabNath/Camoe](https://github.com/kabNath/Camoe).
 
 ---
 

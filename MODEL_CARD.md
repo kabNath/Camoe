@@ -63,12 +63,21 @@ Across **15 paired seeds** (`benchmarks/seed_variance.py`):
 | Communication cost | −0.05 absolute | [−0.094, −0.010] | p = 0.040 |
 
 **Capacity control** (`benchmarks/ablation_decoy.py`): a decoy gate with the same
-input width and parameter count, fed uniform noise instead of the channel,
-scores −0.56 points against blind, 95 % CI [−4.61, +3.92] — not a demonstration
-of equivalence, but an interval that does not reach the +6.32 points
-[+3.52, +8.96] separating channel from decoy. Capacity alone therefore cannot
-account for the gain. Routing-vs-channel correlation: +0.914 for the
-channel-aware gate, −0.077 for the decoy.
+input width and the same 6 031 parameters, fed uniform noise instead of the
+channel, recovers **+4.29 of the +5.76 accuracy points** on its own
+(95 % CI [+0.95, +7.95], p = 0.037). The capacity-matched contrast
+channel − decoy is **+1.46 points, p = 0.39** on accuracy and −0.0356,
+p = 0.11 on cost — neither significant at n = 15.
+
+So **whether the accuracy gain comes from the channel information rather than
+from widening the gate is open.** At the observed paired sd of 6.36 points,
+detecting +1.46 points at 80 % power needs ~150 seeds, so this is an
+underpowered comparison, not a negative result.
+
+What is not in doubt is the mechanism: only the channel-aware gate's routing
+responds to the channel, moving the remote-routing rate from 0.007 at *c* = 0
+to 0.647 at *c* = 1 (*r* = +0.914 across seeds). The blind and decoy gates
+cannot vary with the channel at all, by construction.
 
 ## Limitations and failure modes
 

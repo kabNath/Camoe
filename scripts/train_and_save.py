@@ -72,9 +72,10 @@ def main(argv=None):
     manifest = {}
     for arm in args.arms:
         torch.manual_seed(seed)
+        extra = {"decoy_seed": seed} if ARMS[arm].get("decoy_scalar") else {}
         model = ChannelAwareMoE(n_clusters=int(cfg["n_clusters"]),
                                 n_classes=int(cfg["n_classes"]),
-                                in_dim=int(cfg["in_dim"]), **ARMS[arm])
+                                in_dim=int(cfg["in_dim"]), **ARMS[arm], **extra)
         train(model, Xtr, ytr, tcfg)
         res = evaluate_by_channel(model, Xte, yte, levels)
         path = out / f"camoe_{arm}_seed{seed}.pt"

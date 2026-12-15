@@ -72,21 +72,67 @@ model still uses the real channel. 15 paired seeds, identical protocol:
 | **decoy − blind** | **−0.56 pts** | **[−4.61, +3.92]** | **p = 0.81** | 6/15 |
 | **channel − decoy** | **+6.32 pts** | **[+3.52, +8.96]** | **p = 0.0006** | 12/15 |
 
-**The evidence is the channel − decoy contrast: +6.32 points, 95 % CI
-[+3.52, +8.96], paired *t* p = 0.0006, 12/15 seeds.** Those two arms have the
-same gate architecture, the same input width and the same 6 031 parameters.
-The only difference is what the extra feature carries — the true channel, or
-noise. That contrast measures the value of the channel *information* directly,
-at matched capacity, and it is the number to quote.
+> **This ablation reversed on 2026-12-15 and no longer supports the claim it
+> was built to test.** An earlier version of this section reported
+> channel − decoy = +6.32 points, p = 0.0006. That run had a defect: the decoy
+> gate drew its noise from the *global* RNG, which also drives batch sampling,
+> so the decoy arm trained on a different batch sequence from the other two.
+> It was not "blind plus a noise input" — it was "blind plus a noise input plus
+> different data order". With the decoy noise moved to its own generator, all
+> three arms see identical batches and the contrast collapses. The corrected
+> run is the one below.
 
-The decoy − blind contrast is a secondary, descriptive check: −0.56 points,
-95 % CI [−4.61, +3.92], p = 0.81. It is **not** evidence that decoy and blind
-are equivalent — a non-significant result never is, and that interval is wide
-enough to hide a few points in either direction. Nor should its upper bound be
-compared against the channel − decoy point estimate: comparing an interval
-bound with a point estimate is not a valid test, and an earlier version of this
-section did exactly that. The paired contrast above stands on its own and does
-not need the blind arm at all.
+**Accuracy, 15 paired seeds:**
+
+| Contrast | Δ accuracy | 95 % CI | paired *t* | seeds in favour |
+|---|---:|---|---:|---:|
+| channel − blind | +5.76 pts | [+2.20, +9.07] | p = 0.0073 | 12/15 |
+| **decoy − blind** | **+4.29 pts** | [+0.95, +7.95] | **p = 0.037** | 10/15 |
+| **channel − decoy** | **+1.46 pts** | [−1.81, +4.45] | **p = 0.39** | 9/15 |
+
+**Communication cost, same seeds (lower is better):**
+
+| Contrast | Δ cost | 95 % CI | paired *t* | seeds in favour |
+|---|---:|---|---:|---:|
+| channel − blind | −0.0502 | [−0.0945, −0.0103] | p = 0.040 | 10/15 |
+| decoy − blind | −0.0145 | [−0.0636, +0.0308] | p = 0.57 | 8/15 |
+| channel − decoy | −0.0356 | [−0.0817, −0.0043] | p = 0.11 | 9/15 |
+
+**What this means.** Against a capacity-matched control, **neither axis reaches
+significance at n = 15**. An extra scalar of pure noise recovers +4.29 of the
++5.76 accuracy points on its own. The most likely reading is that a good part
+of what looked like "the router using the channel" is the router simply having
+one more input to condition on — extra capacity, or a regularising effect from
+a noisy feature.
+
+**What is not in doubt is the mechanism.** Only the channel-aware gate's
+routing responds to the channel at all:
+
+| Arm | remote-routing rate at *c* = 0 | at *c* = 1 | swing | *r* vs channel |
+|---|---:|---:|---:|---:|
+| blind | 0.177 | 0.177 | 0.000 | +0.000 |
+| decoy | 0.148 | 0.148 | 0.000 | +0.000 |
+| **channel** | **0.007** | **0.647** | **+0.640** | **+0.914** (range [+0.836, +0.996]) |
+
+The channel-aware gate learned the channel-conditional policy — almost
+everything local on a poor channel, two thirds remote on a good one — and the
+other two cannot express it. (The decoy and blind swings are exactly zero *by
+construction*, since neither reads the channel; that row is a sanity check, not
+an estimate.)
+
+**And the non-significance is underpowered, not negative.** At the observed
+paired standard deviation of 6.36 points, detecting a +1.46-point effect at 80 %
+power would take about **150 seeds**; +3.0 points would take ~36. Fifteen seeds
+cannot settle a difference this size, so this is not evidence that the channel
+adds nothing beyond capacity — it is evidence that the experiment as run cannot
+tell.
+
+**Honest status of the project's central claim:** channel-aware routing beats
+channel-blind routing on both axes (significant at n = 15), and it is the only
+arm that implements a channel-conditional policy. Whether the *accuracy* gain
+comes from the channel information rather than from widening the gate is
+**open**, and settling it needs roughly 150 seeds or a task where the effect is
+larger.
 
 The routing correlation is the mechanism check: the channel-aware gate's
 remote-routing rate tracks channel quality at **r = +0.914**, the decoy gate's

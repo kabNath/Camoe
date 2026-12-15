@@ -62,6 +62,7 @@ class Gate(nn.Module):
         hidden: int = 32,
         channel_aware: bool = True,
         decoy_scalar: bool = False,
+        decoy_seed: int = 0,
     ) -> None:
         """``decoy_scalar`` gives the gate an extra scalar input that is random
         noise, statistically independent of the channel, while the cost model
@@ -74,12 +75,26 @@ class Gate(nn.Module):
             raise ValueError("decoy_scalar is a control for channel_aware; set only one")
         self.channel_aware = channel_aware
         self.decoy_scalar = decoy_scalar
+        self.decoy_seed = decoy_seed
+        # The decoy noise is drawn from a generator the gate owns, not from the
+        # global RNG. During training it advances, so every step sees fresh,
+        # independent noise -- which is what the control requires. At evaluation
+        # the generator is reset (see ChannelAwareMoE.hard_route), so the decoy
+        # arm's reported numbers are reproducible. Without this the arm's
+        # accuracy moves between runs of the same checkpoint.
+        self._decoy_gen: torch.Generator | None = None
         gate_in = in_dim + (1 if (channel_aware or decoy_scalar) else 0)
         self.net = nn.Sequential(
             nn.Linear(gate_in, hidden),
             nn.ReLU(),
             nn.Linear(hidden, n_routes),
         )
+
+    def reset_decoy_rng(self) -> None:
+        """Re-seed the decoy noise so an evaluation is reproducible."""
+        if self.decoy_scalar:
+            self._decoy_gen = torch.Generator()
+            self._decoy_gen.manual_seed(self.decoy_seed)
 
     def forward(self, x: torch.Tensor, channel: torch.Tensor) -> torch.Tensor:
         """Return routing logits of shape ``(batch, n_routes)``.
@@ -93,7 +108,10 @@ class Gate(nn.Module):
         elif self.decoy_scalar:
             # Same input width and parameter count as the channel-aware gate,
             # but the extra feature carries no information about the channel.
-            decoy = torch.rand_like(channel)
+            if self._decoy_gen is None:
+                self.reset_decoy_rng()
+            decoy = torch.rand(channel.shape, generator=self._decoy_gen,
+                               dtype=channel.dtype, device=channel.device)
             inp = torch.cat([x, decoy], dim=-1)
         else:
             inp = x

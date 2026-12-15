@@ -43,6 +43,7 @@ class ChannelAwareMoE(nn.Module):
         in_dim: int = 2,
         channel_aware: bool = True,
         decoy_scalar: bool = False,
+        decoy_seed: int = 0,
     ) -> None:
         super().__init__()
         self.n_clusters = n_clusters
@@ -54,7 +55,8 @@ class ChannelAwareMoE(nn.Module):
         )
         self.local = LocalFallback(in_dim=in_dim, n_classes=n_classes)
         self.gate = Gate(in_dim=in_dim, n_routes=self.n_routes,
-                         channel_aware=channel_aware, decoy_scalar=decoy_scalar)
+                         channel_aware=channel_aware, decoy_scalar=decoy_scalar,
+                         decoy_seed=decoy_seed)
 
         route_is_remote = torch.ones(self.n_routes)
         route_is_remote[self.local_idx] = 0.0
@@ -93,7 +95,13 @@ class ChannelAwareMoE(nn.Module):
         x: torch.Tensor,
         channel: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Top-1 routing for evaluation. Returns ``(logits, route_idx, comm_cost)``."""
+        """Top-1 routing for evaluation. Returns ``(logits, route_idx, comm_cost)``.
+
+        Resets the decoy gate's noise generator first, so the decoy arm's
+        evaluation is reproducible. Without it the arm's reported accuracy
+        depends on how many forward passes preceded the call.
+        """
+        self.gate.reset_decoy_rng()
         gate_logits = self.gate(x, channel)
         route_idx = gate_logits.argmax(dim=-1)
         route_logits = self.route_outputs(x)

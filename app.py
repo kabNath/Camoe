@@ -163,10 +163,17 @@ The model running on this page is real: every route, probability and cost below
 is a live forward pass through the trained checkpoint.
 
 **What the experiments support** (15 paired seeds, details in the repo README):
-a mean accuracy gain of +5.76 points, 95% CI [+2.20, +9.07], over a
-channel-blind gate, and a decoy-input control showing that extra gate capacity
-cannot account for it. **What they do not support**: that any of this transfers
-to a real deployment. Three of the 15 seeds favoured the blind baseline.
+a mean accuracy gain of +5.76 points, 95% CI [+2.20, +9.07], and a lower
+communication cost, against a channel-blind gate. The routing you can watch
+below is real — only this gate's routing responds to the channel, moving from
+0.7% remote at *c* = 0 to 65% at *c* = 1.
+
+**What they do not yet support**: that the *accuracy* gain comes from the
+channel information rather than from the gate simply having one more input. A
+capacity-matched control fed pure noise recovers +4.29 of those +5.76 points,
+and the channel-vs-noise contrast is +1.46 points at p = 0.39 — underpowered at
+this sample size, so open rather than refuted. Nor does any of it transfer to a
+real deployment. Three of the 15 seeds favoured the blind baseline.
 """
 
 

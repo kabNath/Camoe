@@ -15,13 +15,24 @@ paired by seed:
              zero channel information. The cost model still uses the real channel.
     channel  gate sees x and the true channel quality
 
-Reading the result. A non-significant decoy-minus-blind contrast does NOT
-establish that the two are equivalent; report its confidence interval, which
-bounds how large a hidden capacity effect could be. The ablation supports the
-project's claim only if that bound stays below the channel-minus-decoy gap --
-i.e. capacity cannot account for the channel-aware gain even at the most
-favourable end of its interval. If decoy approaches channel, the gain was
-capacity and the claim fails.
+Reading the result. The quantity of interest is the paired channel-minus-decoy
+contrast: same architecture, same input width, same parameter count, differing
+only in whether the extra feature carries the channel or noise. Report it with
+its interval and its power. Do NOT conclude equivalence from a non-significant
+contrast, and do not compare one contrast's interval bound against another
+contrast's point estimate -- an earlier version of this file did, and it is not
+a valid test.
+
+As measured here (15 seeds), decoy recovers most of the channel-aware accuracy
+gain on its own and channel-minus-decoy is not significant. The comparison is
+badly underpowered at this sample size: see the power line the script prints.
+
+A note on the decoy's RNG, because it changed the answer. The decoy noise must
+come from the gate's own generator, not the global one. Drawing from the global
+RNG also consumes the draws that drive batch sampling, so the decoy arm trains
+on a different batch sequence from the other two -- it is then not a clean
+capacity control, and the contrast it produces is wrong. The generator is also
+seeded per run seed, so replications do not share one noise sequence.
 
 It also reports routing responsiveness: how much the gate's remote-routing rate
 actually moves with the channel. A channel-aware gate that ignores the channel
@@ -77,7 +88,10 @@ def run_seed(seed, steps, beta, levels):
     out = {"seed": seed}
     for name, kw in ARMS.items():
         torch.manual_seed(seed)
-        m = ChannelAwareMoE(**kw)
+        # The decoy noise stream is tied to the run seed. With a fixed
+        # decoy_seed every replication would see the identical noise sequence,
+        # which correlates the decoy arm's runs and breaks the paired design.
+        m = ChannelAwareMoE(**kw, **({"decoy_seed": seed} if kw.get("decoy_scalar") else {}))
         train(m, Xtr, ytr, cfg)
         r = evaluate_by_channel(m, Xte, yte, levels)
         resp, lo, hi = routing_response(m, Xte, levels)
