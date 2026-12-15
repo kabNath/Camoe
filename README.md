@@ -19,6 +19,84 @@ python demo.py
 
 *As the channel quality sweeps from poor to good, the gate shifts from the grey local fallback to the coloured remote specialists — a policy it learned on its own.*
 
+## Weights, and how to verify them
+
+Published on the Hugging Face Hub as
+[`Nathan226/camoe-channel-aware-moe`](https://huggingface.co/Nathan226/camoe-channel-aware-moe)
+— the three `v0.1.0` release checkpoints themselves, not regenerated files.
+Also attached to the
+[v0.1.0 GitHub release](https://github.com/kabNath/Camoe/releases/tag/v0.1.0).
+
+```python
+from huggingface_hub import hf_hub_download
+import torch
+from camoe.model import ChannelAwareMoE
+
+path = hf_hub_download("Nathan226/camoe-channel-aware-moe", "camoe_channel_seed0.pt")
+ck = torch.load(path, map_location="cpu", weights_only=False)
+model = ChannelAwareMoE(**ck["arm_kwargs"])
+model.load_state_dict(ck["state_dict"]); model.eval()
+```
+
+### Validation evidence
+
+Downloaded anonymously on native Windows and re-run independently from the
+published PyPI wheel. Both runs agree on every figure, at seed 123 over 800
+samples:
+
+| arm | single draw, seed 123 | `manifest.json` `mean_accuracy` |
+|---|---:|---:|
+| channel | **83.00 %** | 82.63 % |
+| blind | **74.50 %** | 76.88 % |
+| decoy | **76.00 %** | 73.91 % |
+
+**The two columns are different measurements and must not be compared row to
+row.** The left column is one draw at a sampled channel quality; `manifest.json`
+records the mean over a channel sweep. On this single draw decoy (76.00 %)
+comes out above blind (74.50 %), which inverts the manifest's ordering — and
+neither column is evidence that decoy beats blind. The pre-registered 60-seed
+contrast is `decoy − blind = −0.90`, 95 % CI `[−3.15, +1.17]`, p = 0.42.
+
+**A decoy number is the first `forward()` after loading.** That gate draws its
+noise from a `torch.Generator` held on the module, and `forward()` advances it,
+so repeated passes on the same input drift: 76.00, then 75.75, 75.75, 75.75 %.
+`hard_route()` calls `reset_decoy_rng()` first and is repeatable — use it for
+evaluation. The channel and blind arms repeat exactly either way.
+
+Integrity: the `state_dict` digests reproduce `checkpoints/manifest.json`
+exactly — `85a871bdbc1ea96f`, `900ef4f482a7f781`, `1727d36d652f2185`. The
+companion `sha256_16` covers the file, whose payload embeds a timestamp, so it
+changes on every run and is **not** a reproducibility check.
+
+### Run it in a browser
+
+`spaces-static/` is a static Hugging Face Space: the three checkpoints exported
+to ONNX (opset 17) and run client-side with a vendored `onnxruntime-web`. No
+server, no Python, no inference API, and no third-party request — the runtime is
+committed alongside the models.
+
+Equivalence with PyTorch was measured, not assumed: worst relative deviation
+**2.7e-07** across logits, gate weights and communication cost, with routing
+decisions identical on every sample, over the full channel range and at batch
+sizes the export never saw (`tests/test_onnx_equivalence.py`). Verified in a
+real browser: the in-page sweep gives a remote-routing share of 0 → 0.7396 for
+`channel` against PyTorch's 0 → 0.7292, with `blind` and `decoy` flat in both.
+
+```bash
+python scripts/export_onnx.py --all-from checkpoints --out-dir onnx
+pytest tests/test_onnx_equivalence.py
+```
+
+### Checkpoint format, for releases after v0.1.0
+
+`scripts/to_safetensors.py` converts a checkpoint to safetensors plus a JSON
+sidecar. Loading a pickle executes code in it; safetensors is a flat buffer with
+no such path, and the metadata moves to a file readable without torch.
+Round-trip is exact — 33 tensors identical per arm, not merely close — and the
+files are about 27 % smaller. **v0.1.0 is untouched**: this is a proposal for a
+future release, and `tests/test_safetensors_roundtrip.py` asserts the published
+pickles are not modified by the conversion.
+
 ## Install
 
 ```bash

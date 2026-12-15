@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAMoE — channel-aware routing, in your browser</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #272b35;
+    --ink: #e6e8ee; --dim: #9aa1b1; --accent: #6ea8fe;
+    --local: #4cc38a; --remote: #e5a33c; --warn: #e5736a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 28px 20px 64px; }
+  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 16px; margin: 0 0 14px; font-weight: 600; }
+  .sub { color: var(--dim); margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 18px;
+  }
+  label { display: block; font-size: 13px; color: var(--dim); margin: 14px 0 4px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  select {
+    width: 100%; padding: 8px; border-radius: 6px; background: #11141a;
+    color: var(--ink); border: 1px solid var(--line); font: inherit;
+  }
+  .val { font-family: var(--mono); color: var(--ink); }
+  .bars { margin-top: 6px; }
+  .bar { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 13px; }
+  .bar .name { width: 86px; color: var(--dim); font-family: var(--mono); }
+  .bar .track { flex: 1; height: 13px; background: #11141a; border-radius: 3px; overflow: hidden; }
+  /* display:block matters: an inline span ignores width and height, which
+     left every gate bar rendering as an empty track. */
+  .bar .fill { display: block; height: 100%; background: var(--accent); min-width: 1px; }
+  .bar .fill.remote { background: var(--remote); }
+  .bar .fill.local { background: var(--local); }
+  .bar .pct { width: 56px; text-align: right; font-family: var(--mono); color: var(--dim); }
+  .readout { font-family: var(--mono); font-size: 13px; line-height: 1.9; }
+  .readout b { color: var(--accent); font-weight: 600; }
+  .pill {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    font-size: 12px; font-family: var(--mono);
+  }
+  .pill.local { background: rgba(76,195,138,.16); color: var(--local); }
+  .pill.remote { background: rgba(229,163,60,.16); color: var(--remote); }
+  canvas { width: 100%; height: 230px; display: block; }
+  .note { color: var(--dim); font-size: 13px; margin-top: 12px; }
+  .note strong { color: var(--ink); }
+  code { font-family: var(--mono); background: #11141a; padding: 1px 5px; border-radius: 4px; }
+  #status {
+    font-family: var(--mono); font-size: 13px; color: var(--dim);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+    margin-bottom: 20px; background: var(--panel);
+  }
+  #status.err { color: var(--warn); border-color: var(--warn); }
+  a { color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+  th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; font-family: var(--mono); }
+  th { color: var(--dim); font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CAMoE — channel-aware routing, in your browser</h1>
+  <p class="sub">
+    The three published checkpoints, exported to ONNX and run client-side with
+    onnxruntime-web. No server, no Python, no inference API — the weights are
+    downloaded once and every number below is computed on this page.
+  </p>
+
+  <div id="status">loading onnxruntime-web…</div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>One decision</h2>
+
+      <label for="arm">Gate — what it is allowed to see</label>
+      <select id="arm">
+        <option value="channel">channel — features + true channel quality</option>
+        <option value="blind">blind — features only</option>
+        <option value="decoy">decoy — features + a noise scalar (capacity-matched control)</option>
+      </select>
+
+      <label for="x1">feature x₁ — <span class="val" id="x1v">0.00</span></label>
+      <input type="range" id="x1" min="-3" max="3" step="0.05" value="0">
+
+      <label for="x2">feature x₂ — <span class="val" id="x2v">0.00</span></label>
+      <input type="range" id="x2" min="-3" max="3" step="0.05" value="0">
+
+      <label for="cq">channel quality c — <span class="val" id="cqv">0.50</span></label>
+      <input type="range" id="cq" min="0" max="1" step="0.01" value="0.5">
+
+      <div id="noiseRow" style="display:none">
+        <label for="dn">decoy noise scalar — <span class="val" id="dnv">0.50</span></label>
+        <input type="range" id="dn" min="0" max="1" step="0.01" value="0.5">
+      </div>
+
+      <div class="readout" id="readout" style="margin-top:16px"></div>
+
+      <div class="bars" id="bars"></div>
+      <p class="note" style="margin-top:10px">
+        Routes 0&ndash;3 are the <em>remote</em> specialist experts; route 4 is the
+        <em>local</em> fallback. Communication cost is charged only for a remote
+        pick, and scales with <code>(1 &minus; c)</code> &mdash; so it vanishes at
+        <code>c = 1</code> however the gate routes.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Channel sweep — the mechanism</h2>
+      <canvas id="sweep" width="900" height="460"></canvas>
+      <div class="note" id="sweepNote"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h2>What this page shows, and what it does not</h2>
+    <p class="note">
+      The sweep runs <strong>21 forward passes per arm</strong> — 63 in total — in your
+      browser and plots the share of samples routed to a <em>remote</em> expert
+      against channel quality. Only the <code>channel</code> arm's curve moves. That is the mechanism
+      the project claims, and it is the part that is clean.
+    </p>
+    <p class="note">
+      <strong>It is not evidence about accuracy.</strong> These are single-seed
+      (seed 0) checkpoints. The pre-registered contrast over 60 seeds is
+      <code>channel − decoy = +3.699</code>, 95 % CI <code>[+2.163, +5.210]</code>,
+      p &lt; 0.0001. The interval excludes zero, so the advantage is real — but the
+      point estimate clears the 3.0-point smallest effect of interest fixed in
+      advance while the <em>lower bound does not</em>. Statistical superiority with
+      practical relevance estimated, not established.
+    </p>
+    <p class="note">
+      <strong>Synthetic by construction.</strong> Four Gaussian clusters with an XOR
+      split, a uniform channel-quality scalar, an analytic cost model. No radio link
+      and no real traffic.
+    </p>
+    <p class="note">
+      <strong>The decoy arm takes its noise as an input here.</strong> In PyTorch that
+      scalar comes from a generator held on the module. <code>forward()</code>
+      advances that generator on every call, so repeated passes on the same input
+      drift: 76.00, then 75.75, 75.75, 75.75 % accuracy. The model's own
+      <code>hard_route()</code> calls <code>reset_decoy_rng()</code> first and is
+      repeatable — that is the evaluation path to use, and a reported decoy number
+      taken from a plain <code>forward()</code> is the first call after loading.
+      Either way a traced graph cannot carry a mutable RNG stream, so rather than
+      freeze one draw and pass it off as the model, the export exposes the scalar
+      and this page gives you the slider.
+    </p>
+    <p class="note">
+      Exported at opset 17. Agreement with PyTorch was measured, not assumed: worst
+      relative deviation <code>2.7e-07</code> across logits, gate weights and
+      communication cost, with routing decisions identical on every sample
+      (<code>tests/test_onnx_equivalence.py</code>).
+      Weights: <a href="https://huggingface.co/Nathan226/camoe-channel-aware-moe">Nathan226/camoe-channel-aware-moe</a>.
+      Code: <a href="https://github.com/kabNath/Camoe">kabNath/Camoe</a>.
+    </p>
+  </div>
+</div>
+
+<!-- onnxruntime-web 1.20.1, vendored from npm. No CDN and no third-party
+     request: the page works offline and sends nothing anywhere. -->
+<script src="ort/ort.wasm.min.js"></script>
+<script>
+const ARMS = ["channel", "blind", "decoy"];
+const sessions = {};
+let ready = false;
+const statusEl = document.getElementById("status");
+
+function setStatus(msg, isErr) {
+  statusEl.textContent = msg;
+  statusEl.className = isErr ? "err" : "";
+}
+
+async function boot() {
+  try {
+    if (typeof ort === "undefined") throw new Error("onnxruntime-web did not load");
+    // Must be an absolute URL: a bare relative path is treated as a module
+    // specifier when the runtime imports its .mjs glue, and fails to resolve.
+    ort.env.wasm.wasmPaths = new URL("ort/", document.baseURI).href;
+    ort.env.wasm.numThreads = 1;
+    for (const a of ARMS) {
+      sessions[a] = await ort.InferenceSession.create(`camoe_${a}_seed0.onnx`, {
+        executionProviders: ["wasm"],
+      });
+    }
+    ready = true;
+    const names = sessions.decoy.inputNames.join(", ");
+    setStatus(`ready — 3 models in this browser, ${ort.env.versions
+      ? "onnxruntime-web " + (ort.env.versions.web || "1.20.1") : "onnxruntime-web"} · decoy inputs: ${names}`);
+    refresh();
+    sweep();
+  } catch (e) {
+    setStatus("could not start: " + e.message, true);
+  }
+}
+
+function tensor(arr, dims) {
+  return new ort.Tensor("float32", Float32Array.from(arr), dims);
+}
+
+async function run(arm, xs, cs, noise, outputs) {
+  const n = cs.length;
+  const feeds = {
+    features: tensor(xs, [n, 2]),
+    channel_quality: tensor(cs, [n, 1]),
+  };
+  if (sessions[arm].inputNames.includes("decoy_noise")) {
+    feeds.decoy_noise = tensor(noise, [n, 1]);
+  }
+  // Ask for exactly the outputs the caller will read. Fetching all three on
+  // every sweep step made the runtime complain about the 1-D comm_cost it was
+  // never asked for.
+  return sessions[arm].run(feeds, outputs || ["logits", "soft_weights", "comm_cost"]);
+}
+
+// route_is_remote on the model is [1, 1, 1, 1, 0]: the four specialist experts
+// are the REMOTE ones and index 4 is the local fallback. Getting this backwards
+// inverts the whole sweep -- it plots the local share and the channel curve
+// appears to fall as the channel improves.
+const ROUTE_NAMES = ["remote 0", "remote 1", "remote 2", "remote 3", "local"];
+const ROUTE_IS_REMOTE = [1, 1, 1, 1, 0];
+const REMOTE_SET = new Set([0, 1, 2, 3]);
+
+function softmaxArgmax(a) {
+  let bi = 0;
+  for (let i = 1; i < a.length; i++) if (a[i] > a[bi]) bi = i;
+  return bi;
+}
+
+async function refresh() {
+  if (!ready) return;
+  const arm = document.getElementById("arm").value;
+  const x1 = parseFloat(document.getElementById("x1").value);
+  const x2 = parseFloat(document.getElementById("x2").value);
+  const c  = parseFloat(document.getElementById("cq").value);
+  const dn = parseFloat(document.getElementById("dn").value);
+  document.getElementById("x1v").textContent = x1.toFixed(2);
+  document.getElementById("x2v").textContent = x2.toFixed(2);
+  document.getElementById("cqv").textContent = c.toFixed(2);
+  document.getElementById("dnv").textContent = dn.toFixed(2);
+  document.getElementById("noiseRow").style.display = arm === "decoy" ? "block" : "none";
+
+  const out = await run(arm, [x1, x2], [c], [dn],
+                        ["logits", "soft_weights", "comm_cost"]);
+  const logits = Array.from(out.logits.data);
+  const soft = Array.from(out.soft_weights.data);
+  const cost = out.comm_cost.data[0];
+
+  const route = softmaxArgmax(soft);
+  const isRemote = REMOTE_SET.has(route);
+  const cls = softmaxArgmax(logits);
+
+  document.getElementById("readout").innerHTML =
+    `predicted class <b>${cls}</b> &nbsp;·&nbsp; route ` +
+    `<span class="pill ${isRemote ? "remote" : "local"}">${ROUTE_NAMES[route] || route}</span>` +
+    `<br>communication cost <b>${cost.toFixed(4)}</b>` +
+    (c >= 0.999 ? " &nbsp;<span style='color:var(--dim)'>(zero at c=1 by construction)</span>" : "");
+
+  document.getElementById("bars").innerHTML = soft.map((w, i) => {
+    const remote = REMOTE_SET.has(i);
+    return `<div class="bar"><span class="name">${ROUTE_NAMES[i] || i}</span>` +
+      `<span class="track"><span class="fill ${remote ? "remote" : "local"}" ` +
+      `style="width:${(w * 100).toFixed(1)}%"></span></span>` +
+      `<span class="pct">${(w * 100).toFixed(1)}%</span></div>`;
+  }).join("");
+}
+
+const CURVES = {};
+
+async function sweep() {
+  if (!ready) return;
+  const N = 96, STEPS = 21;
+  // Same distribution the model was trained on: camoe.data.make_clusters --
+  // four Gaussian clusters of spread 0.55 on a circle of radius 3. Sweeping a
+  // uniform cloud instead measures the gate off its own data distribution and
+  // reverses the direction of the curve, which is not a property of the model.
+  let s = 12345;
+  const u = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const gauss = () => {           // Box-Muller
+    const a = Math.max(u(), 1e-12), b = u();
+    return Math.sqrt(-2 * Math.log(a)) * Math.cos(2 * Math.PI * b);
+  };
+  const K = 4, RADIUS = 3.0, SPREAD = 0.55;
+  const xs = [];
+  for (let i = 0; i < N; i++) {
+    const k = i % K;
+    const cx = RADIUS * Math.cos((2 * Math.PI * k) / K);
+    const cy = RADIUS * Math.sin((2 * Math.PI * k) / K);
+    xs.push(cx + SPREAD * gauss(), cy + SPREAD * gauss());
+  }
+  const noise = []; for (let i = 0; i < N; i++) noise.push(u());
+
+  for (const arm of ARMS) {
+    const pts = [];
+    for (let k = 0; k < STEPS; k++) {
+      const c = k / (STEPS - 1);
+      const cs = new Array(N).fill(c);
+      const out = await run(arm, xs, cs, noise, ["soft_weights"]);
+      const soft = out.soft_weights.data;
+      const R = soft.length / N;
+      let remote = 0;
+      for (let i = 0; i < N; i++) {
+        let bi = 0;
+        for (let j = 1; j < R; j++) if (soft[i * R + j] > soft[i * R + bi]) bi = j;
+        if (REMOTE_SET.has(bi)) remote++;
+      }
+      pts.push([c, remote / N]);
+    }
+    CURVES[arm] = pts;
+  }
+  draw();
+  const span = (a) => {
+    const v = CURVES[a].map((p) => p[1]);
+    return (Math.max(...v) - Math.min(...v));
+  };
+  document.getElementById("sweepNote").innerHTML =
+    `Remote-routing share over ${N} points drawn from the training distribution (four Gaussian clusters, radius 3, spread 0.55), ${STEPS} channel values, ` +
+    `${ARMS.length * STEPS} forward passes run here. Range across c: ` +
+    ARMS.map((a) => `<code>${a} ${(span(a) * 100).toFixed(1)}pp</code>`).join(" · ") +
+    `. Only <code>channel</code> responds; a flat line is what the two controls are for.`;
+}
+
+function draw() {
+  const cv = document.getElementById("sweep");
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height, P = 52;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = "#272b35"; ctx.fillStyle = "#9aa1b1";
+  ctx.font = "20px ui-monospace, monospace"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(P, P / 2); ctx.lineTo(P, H - P); ctx.lineTo(W - 12, H - P); ctx.stroke();
+  for (let g = 0; g <= 4; g++) {
+    const y = H - P - (g / 4) * (H - P - P / 2);
+    ctx.strokeStyle = "#1e222b"; ctx.beginPath(); ctx.moveTo(P, y); ctx.lineTo(W - 12, y); ctx.stroke();
+    ctx.fillText((g * 25) + "%", 4, y + 7);
+  }
+  ctx.fillText("c = 0", P - 6, H - P + 26);
+  ctx.fillText("1", W - 24, H - P + 26);
+  const colors = { channel: "#6ea8fe", blind: "#4cc38a", decoy: "#e5a33c" };
+  for (const arm of ARMS) {
+    const pts = CURVES[arm]; if (!pts) continue;
+    ctx.strokeStyle = colors[arm]; ctx.lineWidth = 3; ctx.beginPath();
+    pts.forEach(([c, r], i) => {
+      const x = P + c * (W - 12 - P);
+      const y = H - P - r * (H - P - P / 2);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.stroke();
+  }
+  let lx = P + 14;
+  for (const arm of ARMS) {
+    ctx.fillStyle = colors[arm];
+    ctx.fillRect(lx, P / 2 - 6, 22, 5);
+    ctx.fillText(arm, lx + 28, P / 2);
+    lx += 28 + ctx.measureText(arm).width + 26;
+  }
+}
+
+for (const id of ["arm", "x1", "x2", "cq", "dn"]) {
+  document.getElementById(id).addEventListener("input", refresh);
+}
+document.getElementById("arm").addEventListener("change", () => { refresh(); });
+boot();
+</script>
+</body>
+</html>

@@ -19,3 +19,63 @@ jobs:
           pip install -e ".[dev]"
       - name: Run tests
         run: pytest -v
+
+  artifacts:
+    name: Checkpoints, ONNX export and equivalence
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pip install onnx onnxruntime safetensors
+
+      # The checkpoints are gitignored binaries, so CI regenerates them. That
+      # also makes the run a reproducibility check: the weight digests below
+      # must match checkpoints/manifest.json, which is committed.
+      - name: Train and save the three arms
+        run: python scripts/train_and_save.py --out checkpoints
+
+      - name: Checkpoints reproduce the committed manifest
+        run: |
+          python - <<'EOF'
+          import json, sys
+          import subprocess
+          # Freshly regenerated, against what is committed.
+          new = json.load(open("checkpoints/manifest.json"))["arms"]
+          ref = json.loads(subprocess.run(
+              ["git", "show", "HEAD:checkpoints/manifest.json"],
+              capture_output=True, text=True, check=True).stdout)["arms"]
+          bad = []
+          for arm, rec in ref.items():
+              got = new[arm]
+              # Only the weights digest and the metrics are reproducible: the
+              # file digest covers a payload carrying a timestamp.
+              if got["weights_sha256_16"] != rec["weights_sha256_16"]:
+                  bad.append(f"{arm}: weights {got['weights_sha256_16']} != {rec['weights_sha256_16']}")
+              if got["mean_accuracy"] != rec["mean_accuracy"]:
+                  bad.append(f"{arm}: mean_accuracy {got['mean_accuracy']} != {rec['mean_accuracy']}")
+          if bad:
+              print("\n".join(bad)); sys.exit(1)
+          print("all three arms reproduce their committed weights and metrics")
+          EOF
+
+      - name: Export to ONNX
+        run: python scripts/export_onnx.py --all-from checkpoints --out-dir onnx
+
+      - name: ONNX equals PyTorch
+        run: pytest tests/test_onnx_equivalence.py -v
+
+      - name: safetensors round-trip is lossless
+        run: pytest tests/test_safetensors_roundtrip.py -v
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onnx
+          path: onnx/
