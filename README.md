@@ -23,14 +23,31 @@ In a standard Mixture-of-Experts model, the router (gate) picks experts based on
 
 ## Result
 
-A channel-aware gate is compared against an identical baseline whose gate cannot see the channel. Both are trained on the same synthetic task with the same cost penalty. Averaged over all channel conditions:
+A channel-aware gate is compared against an identical baseline whose gate cannot see the channel. Both are trained on the same synthetic task with the same cost penalty, on **15 paired seeds** — same seed, same data, same protocol for both arms.
 
-| Metric | Baseline (channel-blind) | Channel-aware | Change |
-|---|---|---|---|
-| Task accuracy | 0.769 | **0.826** | **+5.8 points** |
-| Communication cost | 0.102 | **0.057** | **−44%** |
+| Metric | Mean effect over 15 seeds | 95% CI (bootstrap) | paired *t* | seeds in favour |
+|---|---|---|---|---|
+| Task accuracy | **+5.8 points** | [+2.2, +9.1] | p = 0.0073 | 12 / 15 |
+| Communication cost | **−0.05 absolute** | [−0.094, −0.010] | p = 0.040 | 10 / 15 |
 
-The channel-aware gate wins on **both** axes at once: higher accuracy *and* lower communication cost. (Numbers are deterministic with the default seed; reproduce with `python demo.py`.)
+![Seed variance](assets/seed_variance.png)
+
+**Both effects are statistically significant, and both carry wide seed variance.** The accuracy gain ranges from −10.6 to +16.9 points across seeds; the gate wins on accuracy *and* cost simultaneously on **7 of 15 seeds**. Read the mean with its interval, not the best run.
+
+<details>
+<summary>Why this replaced the previous single-seed table (and why "−44%" is gone)</summary>
+
+The earlier README reported seed 0 alone: accuracy 0.769 → 0.826 (+5.8 points) and communication cost 0.102 → 0.057 (−44%), noting the numbers were "deterministic with the default seed". Both reproduce exactly — re-verified on different hardware on 2026-12-15 — but one seed cannot distinguish an effect from a draw.
+
+Running 15 seeds showed two things:
+
+1. **The accuracy claim survives.** The 15-seed mean (+5.76) lands almost exactly on the seed-0 value (+5.8), and the CI excludes zero. That was luck, but the effect is real.
+2. **The "−44%" was not a reportable statistic.** As a *ratio* it is unstable: on seeds where the baseline's own cost is already near zero, the denominator collapses and the percentage explodes — across 15 seeds the cost reduction has mean −180%, sd 700%, and ranges from −2668% to +95%. The absolute difference is well behaved; the percentage is not. Only the absolute difference is reported now.
+
+Reproduce: `python benchmarks/seed_variance.py` (~3 min CPU). Raw per-seed numbers and the summary statistics are committed in [`results/seed_variance.json`](results/seed_variance.json).
+</details>
+
+Single-seed walkthrough with the three mechanism figures below: `python demo.py`.
 
 ### Accuracy adapts to the channel
 
@@ -81,6 +98,8 @@ camoe/
 ├── analysis.py   beta sweep + accuracy/cost frontier (optional, not featured)
 ├── mobility.py   time-varying-channel scenario
 └── animate.py    routing-animation GIF
+benchmarks/
+└── seed_variance.py  15 paired seeds: means, bootstrap CIs, paired tests
 demo.py           core demo: train, evaluate, plot, summarise
 extras.py         supplementary figures: mobility + animation GIF
 notebooks/
@@ -92,9 +111,10 @@ tests/            pytest suite (6 tests)
 
 ```bash
 pip install -e ".[dev]"
-python demo.py        # core table + 3 figures (~15 s)
-python extras.py      # mobility scenario + animation GIF (~30 s)
-pytest -v             # 6 tests, ~12 s on CPU
+python demo.py                       # single-seed walkthrough + 3 figures (~15 s)
+python benchmarks/seed_variance.py   # the headline result, 15 seeds (~3 min)
+python extras.py                     # mobility scenario + animation GIF (~30 s)
+pytest -v                            # 6 tests, ~12 s on CPU
 ```
 
 Prefer to poke at it interactively? Open [`notebooks/explore.ipynb`](notebooks/explore.ipynb) — it ships pre-run with outputs, and includes a `show_routing(c)` helper to inspect the gate at any channel value.
