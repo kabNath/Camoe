@@ -15,8 +15,13 @@ paired by seed:
              zero channel information. The cost model still uses the real channel.
     channel  gate sees x and the true channel quality
 
-If decoy ~ blind, the gain is the information. If decoy ~ channel, the gain was
-the extra capacity and the project's claim does not hold.
+Reading the result. A non-significant decoy-minus-blind contrast does NOT
+establish that the two are equivalent; report its confidence interval, which
+bounds how large a hidden capacity effect could be. The ablation supports the
+project's claim only if that bound stays below the channel-minus-decoy gap --
+i.e. capacity cannot account for the channel-aware gain even at the most
+favourable end of its interval. If decoy approaches channel, the gain was
+capacity and the claim fails.
 
 It also reports routing responsiveness: how much the gate's remote-routing rate
 actually moves with the channel. A channel-aware gate that ignores the channel

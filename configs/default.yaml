@@ -1,0 +1,22 @@
+# CAMoE reference training configuration.
+# Every published number in README.md comes from these values.
+# Changing any of them invalidates the committed checkpoints and results.
+
+seed: 0
+
+# optimisation
+steps: 2000
+lr: 0.005
+batch_size: 256
+
+# objective: cross_entropy + beta * comm_cost + load_balance * lb
+beta: 5.0
+warmup_frac: 0.4      # fraction of steps at beta=0 so the experts learn the
+                      # task before cost pressure; without it the gate
+                      # collapses to always-local and specialists never train
+load_balance: 0.05
+
+# architecture
+n_clusters: 4         # remote specialist experts (+1 local fallback)
+n_classes: 8          # 4 clusters x 2 interleaved XOR sub-classes
+in_dim: 2

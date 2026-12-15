@@ -72,10 +72,18 @@ model still uses the real channel. 15 paired seeds, identical protocol:
 | **decoy − blind** | **−0.56 pts** | **[−4.61, +3.92]** | **p = 0.81** | 6/15 |
 | **channel − decoy** | **+6.32 pts** | **[+3.52, +8.96]** | **p = 0.0006** | 12/15 |
 
-**The decoy arm is indistinguishable from blind** (p = 0.81, 6/15 — a coin
-flip). The extra input dimension buys nothing. Against the decoy the
-channel-aware gain is *larger* and more significant than against blind,
-because the comparison is now like-for-like in capacity.
+**No difference was detected between decoy and blind** (p = 0.81, 6/15). That
+is *not* a demonstration that they are equivalent — a non-significant result
+never is. The honest statement is the interval: the data are compatible with
+anything from **−4.61 to +3.92 points**, so a real extra-capacity effect of a
+few points cannot be ruled out at n = 15.
+
+What the interval *does* rule out is an extra-capacity effect large enough to
+explain the result. The channel − decoy gap is **+6.32 points [+3.52, +8.96]**,
+and the decoy − blind interval does not reach +6.32. So capacity alone cannot
+account for the channel-aware gain, even taking the most favourable end of the
+decoy interval. That is the claim this ablation supports, and it is narrower
+than "the extra input buys nothing".
 
 The routing correlation is the mechanism check: the channel-aware gate's
 remote-routing rate tracks channel quality at **r = +0.914**, the decoy gate's
@@ -85,29 +93,49 @@ numbers happen to improve.
 Reproduce: `python benchmarks/ablation_decoy.py` (~5 min CPU),
 raw numbers in [`results/ablation_decoy.json`](results/ablation_decoy.json).
 
-### The three seeds where the channel-aware gate "loses"
+### The three seeds where the channel-aware gate loses
 
-On seeds 3, 8 and 10 the accuracy delta is negative. These are **not** failures
-of the channel-aware gate — they are flukes of the baseline:
+On seeds 3, 8 and 10 the accuracy delta is negative. **These are real cases of
+relative underperformance** — on those runs, the channel-blind baseline was the
+better model, and nothing below changes that. What the numbers add is where the
+variation sat:
 
-| Seed | blind | channel | what happened |
+| Seed | blind | channel | blind vs its own mean |
 |---|---:|---:|---|
-| 3 | 0.823 | 0.793 | blind +1.2 sd above its own mean |
-| 8 | 0.905 | 0.799 | blind **+2.4 sd** above its own mean |
-| 10 | 0.775 | 0.770 | effectively a tie |
+| 3 | 0.823 | 0.793 | +1.2 sd |
+| 8 | 0.905 | 0.799 | **+2.4 sd** |
+| 10 | 0.775 | 0.770 | +0.5 sd (effectively a tie) |
 
-The channel-aware arm scored 0.793 / 0.799 / 0.770 on those seeds — all inside
-its normal range (mean 0.8015, sd 0.0278). The blind arm's spread is **2.4×
-wider** (sd 6.66 points vs 2.78). So the channel-aware gate is not only better
-on average, it is substantially *more stable*; the negative deltas come from
-the baseline occasionally getting lucky.
+The channel-aware arm scored 0.793 / 0.799 / 0.770 on those seeds, inside its
+own observed range (mean 0.8015, sd 0.0278), while the blind arm sat well above
+its mean. On this evidence the negative deltas track baseline variation rather
+than a collapse of the channel-aware arm — but a user who draws seed 8 gets a
+worse model, and that is a property of the method as it stands.
+
+**Observed dispersion**, not a guarantee: over these 15 seeds the blind arm's
+standard deviation is 6.66 accuracy points against 2.78 for the channel-aware
+arm, a ratio of 2.40. That is a sample statistic from one protocol at n = 15;
+no variance test has been run, and it does not establish that the channel-aware
+gate is more stable in general.
 
 ### Statistical power
 
-Given the observed paired standard deviation, detecting a **+3.0 point** effect
-at α = 0.05 with 80% power would need about **45 seeds**. The 15 run here were
-enough only because the true effect is larger than 3 points. Treat any future
-CAMoE comparison smaller than ~6 points as underpowered at this sample size.
+Detecting a **+3.0 point** effect at α = 0.05 with 80% power would need about
+**45 seeds** — conditional on the paired standard deviation observed here
+(7.11 points), this exact protocol (2000 steps, β = 5.0, this task), and a
+two-sided paired test. Change the effect size, the variance or the protocol and
+the number changes. The 15 seeds run here sufficed only because the observed
+effect is larger than 3 points; a future CAMoE comparison below roughly 6 points
+would be underpowered at this sample size.
+
+### Scope
+
+Every number in this section comes from the **synthetic task described above** —
+four Gaussian clusters with an XOR split, a scalar channel quality sampled
+uniformly, and an analytic cost model. None of it is measured on a real wireless
+link, a real MoE language model, or real transmission costs. The ablation
+establishes a mechanism inside this environment; it does not establish that the
+mechanism transfers.
 
 ### Accuracy adapts to the channel
 
