@@ -61,10 +61,20 @@ class Gate(nn.Module):
         n_routes: int = 5,
         hidden: int = 32,
         channel_aware: bool = True,
+        decoy_scalar: bool = False,
     ) -> None:
+        """``decoy_scalar`` gives the gate an extra scalar input that is random
+        noise, statistically independent of the channel, while the cost model
+        still uses the real channel. It is the control for "is the gain the
+        channel *information*, or merely an extra input dimension and the
+        parameters that come with it?" See benchmarks/ablation_decoy.py.
+        """
         super().__init__()
+        if channel_aware and decoy_scalar:
+            raise ValueError("decoy_scalar is a control for channel_aware; set only one")
         self.channel_aware = channel_aware
-        gate_in = in_dim + (1 if channel_aware else 0)
+        self.decoy_scalar = decoy_scalar
+        gate_in = in_dim + (1 if (channel_aware or decoy_scalar) else 0)
         self.net = nn.Sequential(
             nn.Linear(gate_in, hidden),
             nn.ReLU(),
@@ -78,5 +88,13 @@ class Gate(nn.Module):
         not channel-aware (kept in the signature so the two gates are
         drop-in interchangeable).
         """
-        inp = torch.cat([x, channel], dim=-1) if self.channel_aware else x
+        if self.channel_aware:
+            inp = torch.cat([x, channel], dim=-1)
+        elif self.decoy_scalar:
+            # Same input width and parameter count as the channel-aware gate,
+            # but the extra feature carries no information about the channel.
+            decoy = torch.rand_like(channel)
+            inp = torch.cat([x, decoy], dim=-1)
+        else:
+            inp = x
         return self.net(inp)

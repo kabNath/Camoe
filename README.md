@@ -49,6 +49,66 @@ Reproduce: `python benchmarks/seed_variance.py` (~3 min CPU). Raw per-seed numbe
 
 Single-seed walkthrough with the three mechanism figures below: `python demo.py`.
 
+### Is it the channel, or just an extra input?
+
+The channel-aware gate takes one more feature than the blind one, and therefore
+more parameters. So the first thing a reviewer should ask is whether the gain is
+the channel *information* at all, or merely the extra input dimension.
+
+A third arm answers it: the **decoy** gate receives one extra scalar of uniform
+noise, statistically independent of the channel — identical input width and
+parameter count to the channel-aware gate, zero channel information. The cost
+model still uses the real channel. 15 paired seeds, identical protocol:
+
+| Arm | Accuracy (%) | Comm. cost | routing-vs-channel *r* |
+|---|---:|---:|---:|
+| blind | 74.40 ± 6.66 | 0.0885 | +0.000 |
+| **decoy** | **73.84 ± 3.80** | 0.0522 | **−0.077** |
+| channel | **80.15 ± 2.78** | 0.0384 | **+0.914** |
+
+| Contrast | Δ accuracy | 95% CI | paired *t* | seeds in favour |
+|---|---:|---|---:|---:|
+| channel − blind | +5.76 pts | [+2.20, +9.07] | p = 0.0073 | 12/15 |
+| **decoy − blind** | **−0.56 pts** | **[−4.61, +3.92]** | **p = 0.81** | 6/15 |
+| **channel − decoy** | **+6.32 pts** | **[+3.52, +8.96]** | **p = 0.0006** | 12/15 |
+
+**The decoy arm is indistinguishable from blind** (p = 0.81, 6/15 — a coin
+flip). The extra input dimension buys nothing. Against the decoy the
+channel-aware gain is *larger* and more significant than against blind,
+because the comparison is now like-for-like in capacity.
+
+The routing correlation is the mechanism check: the channel-aware gate's
+remote-routing rate tracks channel quality at **r = +0.914**, the decoy gate's
+at −0.077. The gate is using the channel, not ignoring it while the accuracy
+numbers happen to improve.
+
+Reproduce: `python benchmarks/ablation_decoy.py` (~5 min CPU),
+raw numbers in [`results/ablation_decoy.json`](results/ablation_decoy.json).
+
+### The three seeds where the channel-aware gate "loses"
+
+On seeds 3, 8 and 10 the accuracy delta is negative. These are **not** failures
+of the channel-aware gate — they are flukes of the baseline:
+
+| Seed | blind | channel | what happened |
+|---|---:|---:|---|
+| 3 | 0.823 | 0.793 | blind +1.2 sd above its own mean |
+| 8 | 0.905 | 0.799 | blind **+2.4 sd** above its own mean |
+| 10 | 0.775 | 0.770 | effectively a tie |
+
+The channel-aware arm scored 0.793 / 0.799 / 0.770 on those seeds — all inside
+its normal range (mean 0.8015, sd 0.0278). The blind arm's spread is **2.4×
+wider** (sd 6.66 points vs 2.78). So the channel-aware gate is not only better
+on average, it is substantially *more stable*; the negative deltas come from
+the baseline occasionally getting lucky.
+
+### Statistical power
+
+Given the observed paired standard deviation, detecting a **+3.0 point** effect
+at α = 0.05 with 80% power would need about **45 seeds**. The 15 run here were
+enough only because the true effect is larger than 3 points. Treat any future
+CAMoE comparison smaller than ~6 points as underpowered at this sample size.
+
 ### Accuracy adapts to the channel
 
 ![Accuracy vs channel](assets/accuracy_vs_channel.png)

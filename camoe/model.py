@@ -42,6 +42,7 @@ class ChannelAwareMoE(nn.Module):
         n_classes: int = 8,
         in_dim: int = 2,
         channel_aware: bool = True,
+        decoy_scalar: bool = False,
     ) -> None:
         super().__init__()
         self.n_clusters = n_clusters
@@ -52,7 +53,8 @@ class ChannelAwareMoE(nn.Module):
             [Expert(in_dim=in_dim, n_classes=n_classes) for _ in range(n_clusters)]
         )
         self.local = LocalFallback(in_dim=in_dim, n_classes=n_classes)
-        self.gate = Gate(in_dim=in_dim, n_routes=self.n_routes, channel_aware=channel_aware)
+        self.gate = Gate(in_dim=in_dim, n_routes=self.n_routes,
+                         channel_aware=channel_aware, decoy_scalar=decoy_scalar)
 
         route_is_remote = torch.ones(self.n_routes)
         route_is_remote[self.local_idx] = 0.0
