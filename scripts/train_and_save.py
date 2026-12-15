@@ -18,6 +18,7 @@ import torch
 
 from camoe.data import make_clusters, train_test_split
 from camoe.model import ChannelAwareMoE
+from camoe.seeding import substream
 from camoe.train import TrainConfig, evaluate_by_channel, train
 
 ARMS = {
@@ -72,7 +73,8 @@ def main(argv=None):
     manifest = {}
     for arm in args.arms:
         torch.manual_seed(seed)
-        extra = {"decoy_seed": seed} if ARMS[arm].get("decoy_scalar") else {}
+        extra = ({"decoy_seed": substream(seed, "decoy_noise")}
+                 if ARMS[arm].get("decoy_scalar") else {})
         model = ChannelAwareMoE(n_clusters=int(cfg["n_clusters"]),
                                 n_classes=int(cfg["n_classes"]),
                                 in_dim=int(cfg["in_dim"]), **ARMS[arm], **extra)

@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import argparse, sys
 
+import numpy as np
 import torch
 
 from camoe.data import make_clusters, train_test_split, sample_channel
+from camoe.seeding import STREAMS, report as report_streams, substream
 from camoe.model import ChannelAwareMoE
 from camoe.train import TrainConfig
 
@@ -68,7 +70,7 @@ def check(seeds, steps=50, batch_size=256):
         models = {}
         for arm, kw in ARMS.items():
             torch.manual_seed(seed)
-            models[arm] = ChannelAwareMoE(**kw, **({"decoy_seed": seed}
+            models[arm] = ChannelAwareMoE(**kw, **({"decoy_seed": substream(seed, "decoy_noise")}
                                                    if kw.get("decoy_scalar") else {}))
         ref = models["channel"]
         shared_ok, mismatch = True, ""
@@ -95,7 +97,8 @@ def check(seeds, steps=50, batch_size=256):
         report("decoy noise reproducible within a seed", torch.equal(a1, a2))
 
         torch.manual_seed(seed)
-        other = ChannelAwareMoE(channel_aware=False, decoy_scalar=True, decoy_seed=seed + 1)
+        other = ChannelAwareMoE(channel_aware=False, decoy_scalar=True,
+                                decoy_seed=substream(seed + 1, "decoy_noise"))
         other.gate.load_state_dict(d.gate.state_dict())
         other.gate.reset_decoy_rng()
         report("decoy noise differs between seeds",
@@ -112,6 +115,45 @@ def check(seeds, steps=50, batch_size=256):
         g = models["channel"].gate
         report("channel gate does read the channel",
                not torch.allclose(g(xb, torch.zeros(128, 1)), g(xb, torch.ones(128, 1))))
+
+        # 6: the three arms that SHARE a gate architecture must also share its
+        # initial weights, so they differ only in what the extra feature carries.
+        same_arch = ("channel", "decoy", "const")
+        ref_gate = dict(models["channel"].gate.named_parameters())
+        gate_ok, where = True, ""
+        for arm in same_arch[1:]:
+            for n, p_ in models[arm].gate.named_parameters():
+                if n not in ref_gate or not torch.equal(ref_gate[n], p_):
+                    gate_ok, where = False, f"{arm}:gate.{n}"
+                    break
+        report("gate weights initialise identically across channel/decoy/const",
+               gate_ok, where)
+
+        # 7: the five streams must give distinct sub-seeds, and the two that
+        # could plausibly interact must produce uncorrelated sequences.
+        subs = report_streams(seed)
+        report("the five sub-seeds are pairwise distinct",
+               len(set(subs.values())) == len(subs), str(subs))
+        g_tr = torch.Generator(); g_tr.manual_seed(subs["training"])
+        g_dn = torch.Generator(); g_dn.manual_seed(subs["decoy_noise"])
+        a = torch.rand(20000, generator=g_tr).numpy()
+        b = torch.rand(20000, generator=g_dn).numpy()
+        corr = float(np.corrcoef(a, b)[0, 1])
+        report("training and decoy_noise streams are uncorrelated",
+               abs(corr) < 0.03, f"r = {corr:+.4f}")
+
+        # 8: does the decoy arm's score depend on WHICH eval noise draw it gets?
+        d2 = models["decoy"]
+        scores = []
+        for k in range(10):
+            d2.gate.decoy_seed = substream(seed, "eval_noise") + k
+            d2.gate.reset_decoy_rng()
+            _, route_idx, _ = d2.hard_route(Xte, torch.full((len(Xte), 1), 0.5))
+            scores.append(float((route_idx != d2.local_idx).float().mean()))
+        d2.gate.decoy_seed = substream(seed, "decoy_noise")
+        spread = float(np.std(scores, ddof=1))
+        report("decoy evaluation is insensitive to the eval noise draw",
+               spread < 0.02, f"sd of remote-routing rate over 10 draws = {spread:.4f}")
 
     return ok
 

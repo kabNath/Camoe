@@ -51,6 +51,7 @@ import torch
 
 from camoe.data import make_clusters, train_test_split
 from camoe.model import ChannelAwareMoE
+from camoe.seeding import substream
 from camoe.train import TrainConfig, evaluate_by_channel, train
 
 ARMS = {
@@ -91,7 +92,8 @@ def run_seed(seed, steps, beta, levels):
         # The decoy noise stream is tied to the run seed. With a fixed
         # decoy_seed every replication would see the identical noise sequence,
         # which correlates the decoy arm's runs and breaks the paired design.
-        m = ChannelAwareMoE(**kw, **({"decoy_seed": seed} if kw.get("decoy_scalar") else {}))
+        m = ChannelAwareMoE(**kw, **({"decoy_seed": substream(seed, "decoy_noise")}
+                                     if kw.get("decoy_scalar") else {}))
         train(m, Xtr, ytr, cfg)
         r = evaluate_by_channel(m, Xte, yte, levels)
         resp, lo, hi = routing_response(m, Xte, levels)

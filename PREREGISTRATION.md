@@ -82,11 +82,17 @@ n = ((z₀.₉₇₅ + z₀.₈₀) · sd / δ)² = (2.802 · 6.36 / δ)²
 
 - 36 is the bare minimum for the SESOI and leaves nothing for H2, whose cost
   endpoint had a wider relative spread in the exploratory run;
-- 60 detects 2.30 points at 80 % power and 3.0 points at ~95 %, so a null
-  result at n = 60 genuinely bounds the effect below practical relevance;
-- 150 would be powered for 1.46 points, an effect we have already decided is
-  not practically relevant, at four times the compute. Powering an experiment
-  to an effect that would not change the conclusion is not worth the run.
+- 60 detects 2.30 points at 80 % power and 3.0 points at ~95 %. **This does
+  not mean a null result at n = 60 bounds the effect below the SESOI** — an
+  earlier draft claimed that, and it is wrong. High power raises the chance
+  of detecting a real effect of that size; it says nothing on its own about
+  any particular non-significant outcome. Only the realised confidence
+  interval bounds what remains compatible with the data, and section 8 makes
+  the interval, not the power, decide;
+- 150 would be powered for 1.46 points, an effect already judged not
+  practically relevant, at **2.5x the compute of 60** (150/60), not 4x as an
+  earlier draft of this document stated. Powering an experiment to an effect
+  that would not change the conclusion is still not worth 2.5x the run.
 
 The exploratory sd is itself an estimate from 15 seeds, so the realised power
 may differ. The analysis will report the realised sd and the effect the final
@@ -104,19 +110,27 @@ kept and reported separately; they are not pooled with these.
 
 ## 6. Random-number separation
 
-Three independent sources, verified before the run rather than assumed:
+Five streams, each derived from the run seed by a **named, deterministic
+sub-seed** (`camoe.seeding.substream`, built on `numpy.random.SeedSequence`).
 
-| stream | source | must be |
+An earlier draft used the run seed directly for two different purposes —
+`torch.manual_seed(seed)` and `decoy_seed=seed`. Two generators initialised
+from the same integer are not independent in any guaranteed sense; depending
+on the backend they can be correlated or identical. A control whose noise is
+correlated with the batch order is not a control. `SeedSequence` spawns streams
+that are independent by construction, and each stream is named so that adding
+one later cannot silently shift the others.
+
+| stream | consumer | requirement |
 |---|---|---|
-| data generation, train/test split | `make_clusters(seed)`, `train_test_split(seed)` | identical across arms at a given seed |
-| parameter initialisation of the experts and the local fallback | `torch.manual_seed(seed)` before constructing the model | identical across arms |
-| batch index sequence and training channel samples | global torch RNG inside `train()` | identical across arms |
-| decoy noise | the gate's own `torch.Generator`, seeded with the run seed | independent of the above, different per seed |
+| `data` | `make_clusters`, `train_test_split` | identical across arms at a given seed |
+| `init` | parameter initialisation | identical across arms for every shared module |
+| `training` | batch indices and training channel samples | identical across arms |
+| `decoy_noise` | the decoy gate during training | independent of all the above; different per seed |
+| `eval_noise` | the decoy gate at evaluation | fixed within a seed, independent of `decoy_noise` |
 
-The decoy noise lives in its own generator precisely because drawing it from
-the global RNG consumed draws that also drive batch sampling — which is what
-invalidated the first version of this ablation. That failure is the reason this
-section exists.
+All five sub-seeds are written into the results file for every run, so any
+number can be traced to the exact streams that produced it.
 
 ### Verification gate (runs first, aborts on failure)
 
@@ -127,8 +141,21 @@ section exists.
 3. the expert and local-fallback initial weights are **identical** across arms
    (only the gate's first layer may differ, and only in width);
 4. the decoy noise differs between seeds and is reproducible within a seed;
-5. the decoy gate's output is unchanged when the channel is replaced by its
-   opposite, proving it never reads the channel.
+5. the decoy and const gates' outputs are unchanged when the channel is
+   replaced by its opposite, proving they never read it, and the channel
+   gate's output does change;
+6. the **gate** weights initialise identically across the three arms that
+   share a gate architecture (channel, decoy, const), so those three differ
+   only in what the extra feature carries;
+7. the sub-seeds of the five streams are pairwise distinct for every
+   confirmatory seed, and the `decoy_noise` and `training` streams produce
+   uncorrelated sequences;
+8. the decoy arm's evaluation is insensitive to which `eval_noise` draw is
+   used — measured, not assumed, by re-evaluating a trained decoy model under
+   several independent eval draws and reporting the spread. If that spread is
+   an appreciable fraction of the SESOI, the primary metric for the decoy arm
+   becomes the mean over 10 eval draws, and this document is amended before
+   the run.
 
 **If any check fails the confirmatory run does not start.**
 
@@ -161,33 +188,45 @@ Four, each justified. Arms were not added because they were cheap.
 
 Fixed in advance; no alternative will be substituted after seeing the data.
 
-- **Primary:** paired two-sided *t*-test on the 60 per-seed differences
-  channel − decoy, α = 0.05, with a 10 000-resample bootstrap 95 % CI of the
-  mean difference.
-- **Sensitivity:** Wilcoxon signed-rank on the same differences. Reported
-  alongside; it does not replace the primary test, and a disagreement between
-  them will be reported as a disagreement.
-- **Secondary (H2):** the same two tests on the cost differences. H2 is
-  secondary and is not used to rescue H1.
-- **Multiplicity:** one primary hypothesis, so no correction. The secondary and
-  descriptive contrasts (channel − blind, decoy − blind, const − decoy,
-  const − blind) are reported with intervals and explicitly labelled as not
-  confirmatory.
-- Every contrast is reported with its interval and the realised sample size,
-  whatever the p-value.
+- **Primary estimate:** the mean paired difference channel − decoy over the 60
+  seeds, with a **10 000-resample bootstrap 95 % CI** (percentile).
+- **Primary test:** paired two-sided *t*-test, α = 0.05.
+- **Governing rule when they disagree:** the **bootstrap CI governs the
+  conclusion**, the *t*-test is reported alongside. The CI makes no normality
+  assumption, and the exploratory differences were visibly skewed (−10.6 to
+  +16.9 points at n = 15). A disagreement is reported as a disagreement, never
+  resolved by picking the more convenient of the two.
+- **Sensitivity:** Wilcoxon signed-rank on the same differences.
+- **Secondary (H2):** the same three on the cost differences. H2 is secondary
+  and is not used to rescue H1.
+- **Multiplicity:** one primary hypothesis, so no correction. All other
+  contrasts (channel − blind, decoy − blind, const − decoy, const − blind) are
+  reported with intervals and labelled not confirmatory.
+- The realised paired sd and the effect the realised sample could detect at
+  80 % power are reported whatever the outcome.
 
 ### Decision rule, fixed now
 
-| outcome | conclusion to be written |
-|---|---|
-| CI excludes 0 **and** point estimate ≥ 3.0 pts | H1 supported: the channel information drives the gain |
-| CI excludes 0 **and** point estimate < 3.0 pts | statistically detectable, **below practical relevance**; the claim is not supported as framed |
-| CI includes 0 | **not demonstrated.** Report the interval and the effect the sample could detect. This conclusion will be kept and published |
+δ is the SESOI, 3.0 accuracy points. The conclusion is read off **the bootstrap
+CI**, because the interval says which effects remain compatible with the data
+and a p-value does not.
 
-The third row is binding. If the advantage is not demonstrated, that is the
-result, and the README will say so.
+| CI for channel − decoy | category | conclusion to be written |
+|---|---|---|
+| entirely above +δ | **demonstrated practical relevance** | the channel information drives the gain, at a size that matters |
+| excludes 0, point estimate ≥ +δ, lower bound below +δ | **statistical superiority, estimated practical relevance** | a real advantage; its size is consistent with mattering but is not established at δ |
+| excludes 0, point estimate < +δ | **statistical superiority, practical relevance not established** | detectable but small; the claim is not supported as framed |
+| contains 0, **and lies entirely within (−δ, +δ)** | **practically equivalent** | no advantage of a size that would matter; the capacity explanation stands |
+| contains 0, **and extends beyond ±δ** | **inconclusive** | the experiment cannot separate "no effect" from "an effect that matters". Report the interval and what it would take to resolve |
+| entirely below 0 | **underperformance** | the channel-aware gate is worse; report it |
 
----
+Two rows carry weight and are stated explicitly because they are easy to
+conflate. A CI containing zero **does not** by itself mean the effect is below
+practical relevance — only the fourth row licenses that, and only because the
+whole interval sits inside the equivalence band. The fifth row is a confession
+that the experiment was too small for the question, not a null result.
+
+Whatever row applies, it is written into the README and kept.
 
 ## 9. Stopping rules
 
@@ -222,4 +261,25 @@ result, and the README will say so.
 Any departure from this document is recorded below, with its reason, before the
 analysis is reported. An empty section means the protocol was followed.
 
-*(empty at time of writing)*
+**2026-12-15, before any confirmatory seed was run.** Eight corrections
+applied to this document after review, all recorded here rather than silently
+edited:
+
+1. removed the claim that high power lets a non-significant result bound the
+   effect below the SESOI (section 4);
+2. rebuilt the decision rule around six named outcome categories, separating
+   statistical superiority, estimated practical relevance, demonstrated
+   practical relevance, practical equivalence, inconclusiveness and
+   underperformance (section 8);
+3. made the bootstrap CI, not the p-value, govern the conclusion, and stated
+   what happens when the *t*-test and the CI disagree (section 8);
+4. replaced same-integer generator seeding with named deterministic sub-streams
+   (`camoe.seeding`, section 6);
+5. added a gate-initialisation check across the three arms that share a gate
+   architecture (section 6, gate check 6);
+6. added a sub-seed independence check (gate check 7);
+7. added a measurement of the decoy arm's sensitivity to the evaluation noise
+   draw, with a pre-committed amendment if the spread is material (gate check 8);
+8. corrected the compute ratio: 150 seeds is 2.5x 60 seeds, not 4x (section 4).
+
+No confirmatory seed had been executed when these were made.
