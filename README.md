@@ -72,18 +72,21 @@ model still uses the real channel. 15 paired seeds, identical protocol:
 | **decoy − blind** | **−0.56 pts** | **[−4.61, +3.92]** | **p = 0.81** | 6/15 |
 | **channel − decoy** | **+6.32 pts** | **[+3.52, +8.96]** | **p = 0.0006** | 12/15 |
 
-**No difference was detected between decoy and blind** (p = 0.81, 6/15). That
-is *not* a demonstration that they are equivalent — a non-significant result
-never is. The honest statement is the interval: the data are compatible with
-anything from **−4.61 to +3.92 points**, so a real extra-capacity effect of a
-few points cannot be ruled out at n = 15.
+**The evidence is the channel − decoy contrast: +6.32 points, 95 % CI
+[+3.52, +8.96], paired *t* p = 0.0006, 12/15 seeds.** Those two arms have the
+same gate architecture, the same input width and the same 6 031 parameters.
+The only difference is what the extra feature carries — the true channel, or
+noise. That contrast measures the value of the channel *information* directly,
+at matched capacity, and it is the number to quote.
 
-What the interval *does* rule out is an extra-capacity effect large enough to
-explain the result. The channel − decoy gap is **+6.32 points [+3.52, +8.96]**,
-and the decoy − blind interval does not reach +6.32. So capacity alone cannot
-account for the channel-aware gain, even taking the most favourable end of the
-decoy interval. That is the claim this ablation supports, and it is narrower
-than "the extra input buys nothing".
+The decoy − blind contrast is a secondary, descriptive check: −0.56 points,
+95 % CI [−4.61, +3.92], p = 0.81. It is **not** evidence that decoy and blind
+are equivalent — a non-significant result never is, and that interval is wide
+enough to hide a few points in either direction. Nor should its upper bound be
+compared against the channel − decoy point estimate: comparing an interval
+bound with a point estimate is not a valid test, and an earlier version of this
+section did exactly that. The paired contrast above stands on its own and does
+not need the blind arm at all.
 
 The routing correlation is the mechanism check: the channel-aware gate's
 remote-routing rate tracks channel quality at **r = +0.914**, the decoy gate's
