@@ -69,15 +69,39 @@ channel, recovers **+4.29 of the +5.76 accuracy points** on its own
 channel − decoy is **+1.46 points, p = 0.39** on accuracy and −0.0356,
 p = 0.11 on cost — neither significant at n = 15.
 
-So **whether the accuracy gain comes from the channel information rather than
-from widening the gate is open.** At the observed paired sd of 6.36 points,
-detecting +1.46 points at 80 % power needs ~150 seeds, so this is an
-underpowered comparison, not a negative result.
+That comparison was underpowered, not negative, and it was settled by a
+pre-registered confirmatory experiment.
 
-What is not in doubt is the mechanism: only the channel-aware gate's routing
-responds to the channel, moving the remote-routing rate from 0.007 at *c* = 0
-to 0.647 at *c* = 1 (*r* = +0.914 across seeds). The blind and decoy gates
-cannot vary with the channel at all, by construction.
+### Confirmatory result, 60 seeds (1000-1059)
+
+Protocol fixed in `PREREGISTRATION.md` before the first seed; no interim
+analysis, no optional stopping. Paired channel - decoy on accuracy:
+
+**+3.699 points, 95 % bootstrap CI [+2.163, +5.210], paired t p < 0.0001**,
+Wilcoxon p = 0.0001, realised paired sd 6.097.
+
+Category, from the pre-registered decision rule: **statistical superiority,
+estimated practical relevance.** The interval excludes zero, so the advantage
+is real; the point estimate exceeds the 3.0-point SESOI but the lower bound
+does not, so an effect below practical relevance stays compatible with the
+data. This is **not** a demonstration that the channel information is worth
+3 points or more.
+
+The exploratory decoy - blind figure of +4.29 (p = 0.037) did not survive
+either: at 60 seeds it is -0.90 (p = 0.42). Both exploratory figures came from
+a sample too small to support them.
+
+Routing cost (secondary): -0.0139 [-0.0289, +0.0003], p = 0.0745 - the interval
+contains zero, and this endpoint is not used to support the primary one.
+
+Full record: `results/CONFIRMATORY_RESULT.md`.
+
+What was never in doubt is the mechanism: only the channel-aware gate's routing
+responds to the channel. Over the 60 confirmatory seeds its routing correlates
+with channel quality at *r* = +0.872 (range [+0.717, +0.999]) with a
+remote-routing swing of +0.561, against exactly 0.000 for all three controls.
+The blind, decoy and const gates cannot vary with the channel at all, by
+construction.
 
 ## Limitations and failure modes
 

@@ -37,3 +37,8 @@ target-version = "py310"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Without this, `pytest` from a fresh clone fails at collection with
+# ModuleNotFoundError: the package sits at the repository root and is not
+# installed. Test counts quoted anywhere in this repository were, until
+# 2026-12-15, only reproducible with PYTHONPATH set by hand.
+pythonpath = ["."]

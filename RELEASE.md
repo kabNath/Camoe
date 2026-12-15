@@ -1,6 +1,6 @@
 # Release dossier — CAMoE v0.1.0
 
-**Status: ready to tag.** The open scientific question does not block it; see
+**Status: ready to tag.** The scientific question that was open is now answered, with its interval; see
 §11.
 
 | | |
@@ -20,11 +20,16 @@ A runnable proof of concept: a Mixture-of-Experts router that reads wireless
 channel quality before deciding whether to pay for a remote specialist or fall
 back to a cheap local expert. Synthetic task, CPU-only, trains in seconds.
 
-It is released as a **complete, honest artefact**, not as a validated claim.
-The headline comparison against a channel-blind gate is significant; the
-question of whether the gain comes from the channel *information* or from the
-extra gate input is open and the repository says so in the README, the model
-card and the demo itself.
+It is released as a **complete, honest artefact**. The headline comparison
+against a channel-blind gate is significant, and the question of whether the
+gain comes from the channel *information* or from the extra gate input was
+settled by a pre-registered 60-seed experiment: channel - decoy is
+**+3.699 points, 95 % CI [+2.163, +5.210], p < 0.0001**, which the
+pre-registered decision rule classifies as *statistical superiority, estimated
+practical relevance* - a real advantage whose size is not established at the
+3.0-point SESOI. The README, the model card and
+`results/CONFIRMATORY_RESULT.md` all state it that way, including what it does
+not license.
 
 ## 2. Code
 
@@ -114,9 +119,12 @@ checkpoints reproduce their recorded evaluation exactly — verified on reload.
   language model, no real transmission cost.
 - **Wide seed variance.** The accuracy delta spans −10.6 to +16.9 points across
   15 seeds. Three of 15 favoured the channel-blind baseline.
-- **The capacity question is open.** A decoy gate fed pure noise recovers +4.29
-  of the +5.76 accuracy points; channel − decoy is +1.46 points at p = 0.39.
-  Underpowered at n = 15, not refuted.
+- **The capacity question is answered, with a bounded answer.** At n = 60,
+  channel − decoy is +3.699 points, 95 % CI [+2.163, +5.210], p < 0.0001. The
+  interval straddles the 3.0-point SESOI, so a real but practically marginal
+  effect remains compatible with the data. The exploratory n = 15 figures
+  (+1.46 at p = 0.39, and decoy − blind +4.29 at p = 0.037) did not survive the
+  larger sample and are kept in the README as record, not as findings.
 - **Percentage cost reduction is not reportable** — the ratio explodes when the
   baseline's cost is near zero. Only absolute differences are published.
 
@@ -159,11 +167,12 @@ of repository visibility.
 
 | item | blocks the release? |
 |---|---|
-| Push access — the Claude GitHub App is not installed for this org | **yes, mechanically.** The commits exist as bundles; nothing can be pushed from the cloud session |
-| The 60-seed confirmatory experiment | **no.** Its protocol is pre-registered and committed; the release states the question as open |
-| Hugging Face Space | no — out of scope for v0.1.0, awaiting authorisation |
+| Push access | **resolved 2026-12-15.** The branch is pushed and [PR #1](https://github.com/kabNath/Camoe/pull/1) is open |
+| The 60-seed confirmatory experiment | **resolved 2026-12-15.** Run, analysed, and written into the README, the model card and `results/CONFIRMATORY_RESULT.md` |
+| Hugging Face Space | no — out of scope for v0.1.0, and it awaits explicit authorisation to publish |
 
-The only true blocker is push access. Everything else is done.
+No blocker remains for the tag. Publishing to Hugging Face is a separate
+decision and is not part of v0.1.0.
 
 ## 12. What v0.1.1 would contain
 

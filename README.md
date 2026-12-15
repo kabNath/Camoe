@@ -98,12 +98,23 @@ model still uses the real channel. 15 paired seeds, identical protocol:
 | decoy − blind | −0.0145 | [−0.0636, +0.0308] | p = 0.57 | 8/15 |
 | channel − decoy | −0.0356 | [−0.0817, −0.0043] | p = 0.11 | 9/15 |
 
-**What this means.** Against a capacity-matched control, **neither axis reaches
-significance at n = 15**. An extra scalar of pure noise recovers +4.29 of the
-+5.76 accuracy points on its own. The most likely reading is that a good part
-of what looked like "the router using the channel" is the router simply having
-one more input to condition on — extra capacity, or a regularising effect from
-a noisy feature.
+> **Superseded by the 60-seed confirmatory experiment, 2026-12-15.** The
+> exploratory figures in the two tables above stand as recorded, and the
+> readings below them were the honest readings *at n = 15*. They did not
+> survive the pre-registered run: channel − decoy is **+3.70 points,
+> 95 % CI [+2.16, +5.21], p < 0.0001** at n = 60, and decoy − blind falls to
+> −0.90 (p = 0.42). See
+> [**The confirmatory result**](results/CONFIRMATORY_RESULT.md) and the section
+> below. The exploratory numbers are kept rather than overwritten because the
+> sequence — a reversal, then a pre-registered test that reversed it back — is
+> the evidence that the procedure worked.
+
+**What this meant at n = 15.** Against a capacity-matched control, **neither axis
+reached significance**. An extra scalar of pure noise appeared to recover +4.29
+of the +5.76 accuracy points on its own. The reading at the time was that a good
+part of what looked like "the router using the channel" was the router simply
+having one more input to condition on — extra capacity, or a regularising effect
+from a noisy feature. The confirmatory run does not support that reading.
 
 **What is not in doubt is the mechanism.** Only the channel-aware gate's
 routing responds to the channel at all:
@@ -127,20 +138,67 @@ cannot settle a difference this size, so this is not evidence that the channel
 adds nothing beyond capacity — it is evidence that the experiment as run cannot
 tell.
 
-**Honest status of the project's central claim:** channel-aware routing beats
-channel-blind routing on both axes (significant at n = 15), and it is the only
-arm that implements a channel-conditional policy. Whether the *accuracy* gain
-comes from the channel information rather than from widening the gate is
-**open**, and settling it needs roughly 150 seeds or a task where the effect is
-larger.
+**Honest status of the project's central claim, as of the confirmatory run.**
+The question the exploratory section left open — whether the accuracy gain comes
+from the channel information rather than from widening the gate — was
+pre-registered and run on 60 fresh seeds. It is no longer open, within the
+bounds the interval allows.
 
-The routing correlation is the mechanism check: the channel-aware gate's
-remote-routing rate tracks channel quality at **r = +0.914**, the decoy gate's
-at −0.077. The gate is using the channel, not ignoring it while the accuracy
-numbers happen to improve.
+### The confirmatory experiment — 60 seeds, pre-registered
 
-Reproduce: `python benchmarks/ablation_decoy.py` (~5 min CPU),
-raw numbers in [`results/ablation_decoy.json`](results/ablation_decoy.json).
+Protocol fixed in [`PREREGISTRATION.md`](PREREGISTRATION.md) before the first
+seed: hypotheses, primary metric, SESOI, sample size, fresh seeds 1000–1059
+disjoint from the exploratory range, five separated RNG sub-streams, a
+14-check verification gate, the analysis plan, and a six-way decision rule read
+off the bootstrap CI. No interim analysis, no optional stopping.
+
+**Primary (H1), paired channel − decoy, accuracy:**
+
+| | |
+|---|---:|
+| Point estimate | **+3.699 points** |
+| 95 % bootstrap CI | **[+2.163, +5.210]** |
+| Paired *t*-test | t = +4.700, p < 0.0001 |
+| Wilcoxon (sensitivity) | W = 368.0, p = 0.0001 |
+| Realised paired sd | 6.097 |
+| Detectable at 80 % power, n = 60 | 2.205 points |
+| SESOI, fixed in advance | 3.0 points |
+
+**Category: statistical superiority, estimated practical relevance.** The
+interval excludes zero, so the advantage is real. The point estimate exceeds the
+SESOI but the lower bound does not, so an effect below practical relevance
+stays compatible with the data. This is **not** a demonstration that the channel
+information is worth 3 points or more; only an interval entirely above the SESOI
+would license that.
+
+**Capacity, separately:** `const` — the channel arm's exact parameter count with
+an extra feature that never varies — sits with `blind` (const − blind = −0.03,
+p = 0.98), so the extra weights alone buy nothing, while channel − const is
++2.82 [+1.38, +4.30], p = 0.0004. Both are labelled not confirmatory in
+`PREREGISTRATION.md` and carry no decision.
+
+**Secondary (H2), routing cost:** −0.0139 [−0.0289, +0.0003], p = 0.0745. The
+interval contains zero. The cost advantage seen at n = 15 does not reach
+significance here, and H2 is not used to support H1.
+
+**Mechanism, 60 seeds:** routing correlation +0.872 [+0.717, +0.999] for the
+channel arm against exactly 0.000 for all three controls, with a remote-routing
+swing of +0.561 against 0.000.
+
+Reproduce: `python benchmarks/confirmatory.py` (~25 min CPU, resumable by seed),
+then `python benchmarks/analyze_confirmatory.py`. The analysis script refuses to
+run on a partial results file.
+
+Exploratory ablation, for reference: `python benchmarks/ablation_decoy.py`
+(~5 min CPU), raw numbers in
+[`results/ablation_decoy.json`](results/ablation_decoy.json).
+
+> A stale figure lived here until 2026-12-15: it reported the decoy gate's
+> routing correlation as **−0.077**. That number predates the decoy-RNG fix. A
+> gate with no channel input cannot correlate with the channel at all, so the
+> correct value is **exactly 0.000**, as both the ablation and the confirmatory
+> run report. A non-zero figure there was a sign the measurement was wrong, and
+> it went unnoticed for longer than it should have.
 
 ### The three seeds where the channel-aware gate loses
 
