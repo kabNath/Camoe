@@ -4,7 +4,7 @@ emoji: 📡
 colorFrom: blue
 colorTo: gray
 sdk: gradio
-sdk_version: 4.44.0
+sdk_version: 5.49.1
 app_file: app.py
 pinned: false
 license: mit
@@ -21,15 +21,40 @@ probability and cost on the page is a live forward pass.
 scalar channel quality drawn uniformly, an analytic cost model. No radio link,
 no real traffic, no language model. The demo shows a mechanism, not a product.
 
-Over 15 paired seeds the channel-aware gate gains **+5.76 accuracy points,
-95 % CI [+2.20, +9.07]** and a lower communication cost against a channel-blind
-gate, and it is the only arm whose routing responds to the channel at all
-(0.7 % remote at *c* = 0, 65 % at *c* = 1). Whether the accuracy gain comes from
-the channel *information* rather than from the gate having one more input is
-**open**: a capacity-matched control fed pure noise recovers +4.29 of those
-points, and the channel-vs-noise contrast is +1.46 at p = 0.39 — underpowered
-at n = 15, not refuted. Three of the 15 seeds favoured the blind baseline. Full
-method, limitations and raw numbers:
+**The headline result is pre-registered, on 60 seeds.** The question the
+exploratory run left open — whether the gain comes from the channel
+*information* or merely from the gate having one more input — was tested
+against a capacity-matched control fed pure uniform noise (`decoy`), under a
+protocol written before the first seed was drawn:
+
+| contrast | points | 95 % CI | p |
+|---|---:|---|---:|
+| **channel − decoy** (H1) | **+3.699** | **[+2.163, +5.210]** | **< 0.0001** |
+| channel − const | +2.82 | [+1.38, +4.30] | 0.0004 |
+| channel − blind | +2.80 | [+0.46, +5.02] | 0.0194 |
+| decoy − blind | −0.90 | [−3.15, +1.17] | 0.42 |
+
+The interval excludes zero, so the advantage is real. The point estimate
+(+3.699) clears the smallest effect of interest fixed in advance (3.0 points)
+but the **lower bound does not**, so this is *statistical superiority with
+practical relevance estimated, not established*. It is not a demonstration that
+channel information buys 3 points or more.
+
+This **reverses** the exploratory estimate, and that sequence is left visible
+rather than tidied away: at n = 15 the same contrast read +1.46 at p = 0.39. The
+exploratory run was simply underpowered — with a paired sd near 6 points it
+could detect about 4.4 points at 80 % power, so a true effect of 3.7 would have
+been missed more often than caught. A p of 0.39 was never evidence of absence.
+The `decoy − blind` gain of +4.29 that the exploratory run showed does not
+survive either: −0.90, p = 0.42.
+
+Routing cost (H2) is **−0.0139, 95 % CI [−0.0289, +0.0003], p = 0.075** — the
+interval contains zero, and H2 is not used to prop up H1.
+
+The mechanism is the clean part: routing correlation with channel quality is
+**+0.872** for the channel arm and **exactly 0.000** for decoy, const and blind.
+
+Full method, decision table, limitations and raw per-seed data:
 [github.com/kabNath/Camoe](https://github.com/kabNath/Camoe).
 
 ---
