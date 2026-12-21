@@ -1,5 +1,7 @@
 # Release dossier — CAMoE v0.1.0
 
+> Historical release dossier: records the planning state of v0.1.0, not current validation or publication instructions. Do not rerun the tag/publish commands below. See [README.md](README.md), [the technical guide](docs/TECHNICAL_GUIDE.md) and the repository's Releases page for the current state.
+
 **Status: ready to tag.** The scientific question that was open is now answered, with its interval; see
 §11.
 
